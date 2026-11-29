@@ -469,6 +469,49 @@ try {
                     // INSERT - ID kosong, buat data baru
                     error_log("[$request_id] INSERT mode");
                     try {
+                        // === AUTO-CREATE USER ACCOUNT ===
+                        // Username = NIP, password default = NIP (di-hash)
+                        // Cek apakah username (NIP) sudah digunakan di tabel users
+                        $stmt_user_exists = $conn->prepare("SELECT id FROM users WHERE username = ?");
+                        $stmt_user_exists->bind_param("s", $nip);
+                        $stmt_user_exists->execute();
+                        $existing_user = $stmt_user_exists->get_result()->fetch_assoc();
+                        $stmt_user_exists->close();
+
+                        if ($existing_user) {
+                            // Username sudah ada: gunakan akun yang sudah ada (link saja)
+                            // Tapi pastikan akun itu belum terhubung ke karyawan lain
+                            $existing_user_id = (int)$existing_user['id'];
+                            $stmt_link_check = $conn->prepare("SELECT id FROM hr_karyawan WHERE user_id = ?");
+                            $stmt_link_check->bind_param("i", $existing_user_id);
+                            $stmt_link_check->execute();
+                            $link_check = $stmt_link_check->get_result()->fetch_assoc();
+                            $stmt_link_check->close();
+                            if ($link_check) {
+                                throw new Exception("Username '{$nip}' sudah digunakan oleh akun lain yang terhubung ke karyawan lain. Gunakan NIP yang berbeda atau hapus relasi akun tersebut terlebih dahulu.");
+                            }
+                            $auto_user_id = $existing_user_id;
+                            error_log("[$request_id] Linked existing user id=$auto_user_id for NIP=$nip");
+                        } else {
+                            // Buat akun user baru: role_id=4 (Karyawan), password=NIP
+                            $default_password = password_hash($nip, PASSWORD_DEFAULT);
+                            $karyawan_role_id = 4; // role Karyawan
+                            $stmt_insert_user = $conn->prepare("INSERT INTO users (username, nama_lengkap, password, role_id) VALUES (?, ?, ?, ?)");
+                            $stmt_insert_user->bind_param("sssi", $nip, $nama_lengkap, $default_password, $karyawan_role_id);
+                            if (!$stmt_insert_user->execute()) {
+                                $user_err = $stmt_insert_user->error;
+                                $stmt_insert_user->close();
+                                error_log("[$request_id] INSERT users failed: $user_err");
+                                throw new Exception("Gagal membuat akun pengguna: " . $user_err);
+                            }
+                            $auto_user_id = (int)$conn->insert_id;
+                            $stmt_insert_user->close();
+                            error_log("[$request_id] Created new user id=$auto_user_id for NIP=$nip");
+                        }
+                        // Override user_id dari form dengan user yang baru/ditemukan
+                        $user_id = $auto_user_id;
+                        // === END AUTO-CREATE USER ACCOUNT ===
+
                         $stmt = $conn->prepare("INSERT INTO hr_karyawan (nip, nama_lengkap, email, no_hp, tanggal_lahir, jabatan_id, atasan_id, jadwal_kerja_id, divisi_id, kantor_id, golongan_gaji_id, tanggal_masuk, tanggal_berakhir_kontrak, user_id, status, npwp, status_ptkp, ikut_bpjs_kes, ikut_bpjs_tk) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
                         error_log("[$request_id] INSERT prepared statement ready");
                         $stmt->bind_param("sssssiiiiiississsii", $nip, $nama_lengkap, $email, $no_hp, $tanggal_lahir, $jabatan_id, $atasan_id, $jadwal_kerja_id, $divisi_id, $kantor_id, $golongan_gaji_id, $tanggal_masuk, $tanggal_berakhir_kontrak, $user_id, $status, $npwp, $status_ptkp, $ikut_bpjs_kes, $ikut_bpjs_tk);
@@ -478,7 +521,7 @@ try {
                             $error = $stmt->error;
                             $stmt->close();
                             error_log("[$request_id] INSERT execute failed: $error");
-                            throw new Exception("Gagal menyimpan data: " . $error);
+                            throw new Exception("Gagal menyimpan data karyawan: " . $error);
                         }
                         $stmt->close();
                         error_log("[$request_id] INSERT execute success");
@@ -494,14 +537,14 @@ try {
                     } catch (Exception $e) {
                         // Cek duplicate key error (error code 1062)
                         if ($e instanceof mysqli_sql_exception && $e->getCode() == 1062) {
-                            throw new Exception("Akun pengguna ini sudah terhubung dengan karyawan lain.");
+                            throw new Exception("NIP sudah digunakan atau akun pengguna sudah terhubung dengan karyawan lain.");
                         }
                         throw $e;
                     }
                 }
 
                 $conn->commit();
-                echo json_encode(['success' => true, 'message' => 'Data karyawan berhasil disimpan.']);
+                echo json_encode(['success' => true, 'message' => 'Data karyawan dan akun login berhasil dibuat. Username: ' . $nip . ' | Password default: ' . $nip]);
             } catch (Exception $e) {
                 $conn->rollback();
                 throw $e;

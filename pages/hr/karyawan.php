@@ -270,14 +270,26 @@ if (!$is_spa_request) {
                         </div>
                     </div>
 
-                    <div class="border-t border-slate-200 dark:border-slate-700 pt-5 mt-5 bg-slate-50 dark:bg-slate-900/50 p-5 rounded-xl">
+                    <div class="border-t border-slate-200 dark:border-slate-700 pt-5 mt-5 bg-slate-50 dark:bg-slate-900/50 p-5 rounded-xl" id="user-account-section">
                         <h4 class="text-sm font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2"><i class="bi bi-person-check text-blue-500"></i> Akun Pengguna</h4>
-                        <div class="mb-3">
+                        <!-- Mode Tambah: info otomatis -->
+                        <div id="user-auto-info" class="mb-3">
+                            <div class="flex items-start gap-3 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl">
+                                <i class="bi bi-info-circle-fill text-blue-500 mt-0.5"></i>
+                                <div class="text-sm text-blue-700 dark:text-blue-300">
+                                    <p class="font-semibold">Akun login dibuat otomatis</p>
+                                    <p class="mt-0.5">Username: <strong>NIP Karyawan</strong> &nbsp;|&nbsp; Password default: <strong>NIP Karyawan</strong></p>
+                                    <p class="text-xs mt-1 text-blue-500 dark:text-blue-400">Informasikan kepada karyawan agar segera mengganti password setelah login pertama.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Mode Edit: pilih akun manual -->
+                        <div id="user-select-wrapper" class="mb-3 hidden">
                             <label for="user_id" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Akun Pengguna</label>
                             <select name="user_id" id="user_id" class="block w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:text-white transition-all duration-200">
                                 <option value="">Belum Dihubungkan</option>
                             </select>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Akun pengguna harus dibuat terlebih dahulu melalui menu Manajemen Pengguna.</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Pilih akun yang akan dihubungkan dengan karyawan ini. Hanya akun yang belum terhubung yang ditampilkan.</p>
                         </div>
                     </div>
                 </form>

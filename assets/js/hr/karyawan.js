@@ -453,7 +453,11 @@ function openKaryawanModal(reset = true) {
         document.getElementById('karyawan-id').value = '';
         document.getElementById('karyawan-action').value = 'save';
         document.getElementById('modal-title').innerText = 'Tambah Karyawan';
-        loadAvailableUsers(null, ''); // Load users untuk tambah
+        // Mode tambah: tampilkan info otomatis, sembunyikan select user
+        const autoInfo = document.getElementById('user-auto-info');
+        const selectWrapper = document.getElementById('user-select-wrapper');
+        if (autoInfo) autoInfo.classList.remove('hidden');
+        if (selectWrapper) selectWrapper.classList.add('hidden');
     }
     document.getElementById('karyawanModal').classList.remove('hidden');
 }
@@ -485,9 +489,14 @@ function editKaryawan(item) {
     document.getElementById('status_ptkp').value = item.status_ptkp || 'TK/0';
     document.getElementById('ikut_bpjs_kes').checked = item.ikut_bpjs_kes == 1;
     document.getElementById('ikut_bpjs_tk').checked = item.ikut_bpjs_tk == 1;
-    
+
+    // Mode edit: sembunyikan info otomatis, tampilkan select user
+    const autoInfo = document.getElementById('user-auto-info');
+    const selectWrapper = document.getElementById('user-select-wrapper');
+    if (autoInfo) autoInfo.classList.add('hidden');
+    if (selectWrapper) selectWrapper.classList.remove('hidden');
+
     // Load available users untuk edit (exclude current karyawan)
-    // Pass user_id to select after dropdown loaded
     loadAvailableUsers(item.id, item.user_id || '');
 }
 
@@ -529,9 +538,9 @@ function saveKaryawan() {
                 Swal.fire({
                     icon: 'success',
                     title: 'Berhasil',
-                    text: 'Data karyawan berhasil disimpan',
+                    text: data.message || 'Data karyawan berhasil disimpan',
                     confirmButtonColor: '#10B981',
-                    timer: 2000,
+                    timer: 4000,
                     timerProgressBar: true
                 });
             } else {

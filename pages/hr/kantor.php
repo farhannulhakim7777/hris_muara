@@ -109,6 +109,17 @@ if (!$is_spa_request) {
                         </label>
                     </div>
 
+                    <!-- GPS Lock Banner (Opsi A) -->
+                    <div id="gps-lock-banner" class="hidden mb-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300">
+                            <i class="bi bi-lock-fill text-amber-600 dark:text-amber-400 text-sm"></i>
+                            <span><strong>Koordinat Terkunci:</strong> Titik GPS cabang ini sudah diatur dan dikunci untuk menjaga validasi absensi karyawan.</span>
+                        </div>
+                        <button type="button" id="btn-unlock-gps" onclick="unlockGpsCoordinates()" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white transition-colors cursor-pointer">
+                            <i class="bi bi-unlock-fill"></i> Ubah Koordinat
+                        </button>
+                    </div>
+
                     <!-- GPS Coordinates & Radius -->
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
                         <div>
@@ -131,7 +142,7 @@ if (!$is_spa_request) {
                             <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                                 <i class="bi bi-map mr-1"></i> Peta Lokasi & Visualisasi Radius
                             </label>
-                            <div class="flex items-center gap-3">
+                            <div id="gps-map-actions" class="flex items-center gap-3">
                                 <button type="button" class="text-xs text-emerald-600 dark:text-emerald-400 cursor-pointer hover:underline flex items-center gap-1" onclick="useMyLocation()">
                                     <i class="bi bi-crosshair"></i> Gunakan lokasi saya
                                 </button>

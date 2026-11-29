@@ -1,6 +1,7 @@
 let kantorMap = null;
 let kantorMarker = null;
 let kantorCircle = null;
+let isGpsLocked = false;
 
 const DEFAULT_COORDS = {
     lat: 0.7913706711114893,
@@ -144,7 +145,7 @@ function initOrUpdateMap(targetLat = null, targetLng = null, targetRadius = 10) 
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         }).addTo(kantorMap);
 
-        kantorMarker = L.marker([lat, lng], { draggable: true }).addTo(kantorMap);
+        kantorMarker = L.marker([lat, lng], { draggable: !isGpsLocked }).addTo(kantorMap);
         kantorCircle = L.circle([lat, lng], {
             radius: radius,
             color: '#2563EB',
@@ -154,6 +155,7 @@ function initOrUpdateMap(targetLat = null, targetLng = null, targetRadius = 10) 
         }).addTo(kantorMap);
 
         const onMarkerMove = (e) => {
+            if (isGpsLocked) return;
             const pos = e.target.getLatLng();
             kantorCircle.setLatLng(pos);
             const latEl = document.getElementById('latitude');
@@ -166,6 +168,7 @@ function initOrUpdateMap(targetLat = null, targetLng = null, targetRadius = 10) 
         kantorMarker.on('dragend', onMarkerMove);
 
         kantorMap.on('click', (e) => {
+            if (isGpsLocked) return;
             kantorMarker.setLatLng(e.latlng);
             kantorCircle.setLatLng(e.latlng);
             const latEl = document.getElementById('latitude');
@@ -177,12 +180,60 @@ function initOrUpdateMap(targetLat = null, targetLng = null, targetRadius = 10) 
         kantorMap.invalidateSize();
         kantorMap.setView([lat, lng], 17);
         kantorMarker.setLatLng([lat, lng]);
+        if (kantorMarker.dragging) {
+            isGpsLocked ? kantorMarker.dragging.disable() : kantorMarker.dragging.enable();
+        }
         kantorCircle.setLatLng([lat, lng]);
         kantorCircle.setRadius(radius);
     }
 }
 
+function setGpsLockState(locked) {
+    isGpsLocked = !!locked;
+    const latEl = document.getElementById('latitude');
+    const lngEl = document.getElementById('longitude');
+    const banner = document.getElementById('gps-lock-banner');
+    const mapActions = document.getElementById('gps-map-actions');
+
+    [latEl, lngEl].forEach(el => {
+        if (!el) return;
+        el.readOnly = isGpsLocked;
+        if (isGpsLocked) {
+            el.classList.add('bg-slate-200', 'dark:bg-slate-800', 'cursor-not-allowed', 'opacity-80');
+            el.classList.remove('bg-slate-50', 'dark:bg-slate-900');
+        } else {
+            el.classList.remove('bg-slate-200', 'dark:bg-slate-800', 'cursor-not-allowed', 'opacity-80');
+            el.classList.add('bg-slate-50', 'dark:bg-slate-900');
+        }
+    });
+
+    if (banner) banner.classList.toggle('hidden', !isGpsLocked);
+    if (mapActions) mapActions.classList.toggle('hidden', isGpsLocked);
+
+    if (kantorMarker && kantorMarker.dragging) {
+        isGpsLocked ? kantorMarker.dragging.disable() : kantorMarker.dragging.enable();
+    }
+}
+
+window.unlockGpsCoordinates = function() {
+    Swal.fire({
+        title: 'Ubah Koordinat GPS?',
+        text: 'Koordinat cabang ini sudah dikunci. Mengubah titik GPS akan mempengaruhi validasi absensi seluruh karyawan di cabang ini.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#D97706',
+        cancelButtonColor: '#6B7280',
+        confirmButtonText: 'Ya, Buka Kunci',
+        cancelButtonText: 'Batal'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            setGpsLockState(false);
+        }
+    });
+};
+
 window.resetMapToDefault = function() {
+    if (isGpsLocked) return;
     const latEl = document.getElementById('latitude');
     const lngEl = document.getElementById('longitude');
     const radEl = document.getElementById('attendance_radius');
@@ -195,6 +246,7 @@ window.resetMapToDefault = function() {
 };
 
 window.useMyLocation = function() {
+    if (isGpsLocked) return;
     if (!navigator.geolocation) {
         Swal.fire('Tidak Didukung', 'Browser Anda tidak mendukung Geolocation.', 'error');
         return;
@@ -238,6 +290,7 @@ function openKantorModal(reset = true) {
         document.getElementById('geofence_enabled').checked = false;
         document.getElementById('latitude').value = '';
         document.getElementById('longitude').value = '';
+        setGpsLockState(false);
     }
     
     document.getElementById('kantorModal').classList.remove('hidden');
@@ -266,6 +319,10 @@ function editKantor(item) {
     document.getElementById('longitude').value = (item.longitude !== null && item.longitude !== undefined) ? item.longitude : '';
     document.getElementById('attendance_radius').value = item.attendance_radius || 10;
     document.getElementById('geofence_enabled').checked = (item.geofence_enabled == 1);
+
+    const hasCoords = (item.latitude !== null && item.latitude !== undefined && String(item.latitude).trim() !== '' &&
+                       item.longitude !== null && item.longitude !== undefined && String(item.longitude).trim() !== '');
+    setGpsLockState(hasCoords);
 
     setTimeout(() => {
         initOrUpdateMap(item.latitude, item.longitude, item.attendance_radius);
