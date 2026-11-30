@@ -12,6 +12,16 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
 $conn = Database::getInstance()->getConnection();
 $method = $_SERVER['REQUEST_METHOD'];
 
+if ($method === 'POST') {
+    $user_role = $_SESSION['role'] ?? '';
+    if ($user_role !== 'admin') {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Anda tidak memiliki izin untuk melakukan operasi ini. Hanya admin yang diizinkan.']);
+        exit;
+    }
+    verify_csrf_token();
+}
+
 try {
     if ($method === 'GET') {
         $bulan = isset($_GET['bulan']) ? (int)$_GET['bulan'] : date('n');

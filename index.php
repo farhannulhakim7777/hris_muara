@@ -296,7 +296,8 @@ $router->post('/api/hr/portal/lembur', 'api/hr/portal/lembur_handler.php', ['aut
 $router->get('/hr/portal/kpi', 'pages/hr/portal/kpi.php', ['auth']);
 $router->get('/api/hr/portal/kpi', 'api/hr/portal/kpi_handler.php', ['auth']);
 $router->get('/api/hr/portal/slip-gaji', 'api/hr/portal/slipgaji_handler.php', ['auth']);
-$router->get('/api/hr/portal/klaim', 'api/hr/portal/klaim_handler.php', ['auth']); // Handler khusus portal atau gunakan handler umum dengan filter
+$router->get('/api/hr/portal/klaim', 'api/hr/klaim_handler.php', ['auth']);
+$router->post('/api/hr/portal/klaim', 'api/hr/klaim_handler.php', ['auth']);
 
 // --- Rute Publik QR Code (Pretty URL) ---
 // Halaman Tampilan (View)

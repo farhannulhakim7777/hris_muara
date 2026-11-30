@@ -11,6 +11,10 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
 $conn = Database::getInstance()->getConnection();
 $method = $_SERVER['REQUEST_METHOD'];
 
+if ($method === 'POST') {
+    verify_csrf_token();
+}
+
 try {
     if ($method === 'GET') {
         $action = $_GET['action'] ?? 'list_vacancies';

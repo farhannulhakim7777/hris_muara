@@ -4,6 +4,16 @@ header('Content-Type: application/json');
 // Muat komponen inti aplikasi
 require_once __DIR__ . '/../includes/bootstrap.php';
 
+if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf_token();
+}
+
 $db = Database::getInstance()->getConnection();
 
 $action = $_GET['action'] ?? '';

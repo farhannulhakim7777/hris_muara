@@ -328,7 +328,8 @@ function runPageScripts(path) {
     if (route) {
         const executeScript = () => {
             if (route.script && route.init) {
-                loadScript(`${basePath}/assets/js/${route.script}`)
+                const assetVer = window.APP_ASSET_VERSION ? `?v=${encodeURIComponent(window.APP_ASSET_VERSION)}` : '';
+                loadScript(`${basePath}/assets/js/${route.script}${assetVer}`)
                     .then(() => {
                         if (typeof window[route.init] === 'function') {
                             window[route.init]();

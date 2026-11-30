@@ -1,3 +1,5 @@
+const penggajianMap = new Map();
+
 function initPenggajianPage() {
     if (document.getElementById('penggajian-table-body')) {
         loadPenggajian();
@@ -34,7 +36,10 @@ function loadPenggajian() {
                 
                 const formatter = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 });
 
+                penggajianMap.clear();
                 data.data.forEach(item => {
+                    const itemId = Number(item.id);
+                    penggajianMap.set(itemId, item);
                     let statusBadge = item.status === 'final' 
                         ? '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Final</span>'
                         : '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">Draft</span>';
@@ -53,7 +58,7 @@ function loadPenggajian() {
                             <td class="px-6 py-4 whitespace-nowrap text-center">${statusBadge}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                 <button onclick="printSlipGaji(${item.id})" class="text-green-600 hover:text-green-900 dark:text-green-400 dark:hover:text-green-300 mr-3" title="Cetak Slip Gaji"><i class="bi bi-printer-fill"></i></button>
-                                <button onclick='editPenggajian(${itemJson})' class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 mr-3" title="Edit"><i class="bi bi-pencil-fill"></i></button>
+                                <button type="button" onclick="editPenggajian(${itemId})" class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 mr-3" title="Edit"><i class="bi bi-pencil-fill"></i></button>
                                 <button onclick="deletePenggajian(${item.id})" class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300" title="Hapus"><i class="bi bi-trash-fill"></i></button>
                             </td>
                         </tr>
@@ -352,7 +357,11 @@ function closePreviewGajiModal() {
     document.getElementById('previewGajiModal').classList.add('hidden');
 }
 
-function editPenggajian(item) {
+function editPenggajian(idOrItem) {
+    const item = typeof idOrItem === 'object' && idOrItem !== null
+        ? idOrItem
+        : penggajianMap.get(Number(idOrItem));
+    if (!item) return;
     openPenggajianModal(false);
     document.getElementById('penggajian-id').value = item.id;
     document.getElementById('penggajian-action').value = 'save';

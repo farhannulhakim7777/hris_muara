@@ -22,6 +22,7 @@ if ($method === 'POST') {
         echo json_encode(['success' => false, 'message' => 'Anda tidak memiliki izin untuk melakukan operasi ini. Hanya admin yang boleh mengubah data komponen gaji.']);
         exit;
     }
+    verify_csrf_token();
 }
 
 $conn = Database::getInstance()->getConnection();

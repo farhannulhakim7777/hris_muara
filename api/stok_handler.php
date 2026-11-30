@@ -11,6 +11,10 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
     exit;
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf_token();
+}
+
 $conn = Database::getInstance()->getConnection();
 $user_id = 1; // ID Pemilik Data (Toko)
 $logged_in_user_id = $_SESSION['user_id'];

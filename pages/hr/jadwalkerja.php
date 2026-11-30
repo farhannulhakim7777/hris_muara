@@ -62,7 +62,7 @@ if (!$is_spa_request) {
                     <input type="hidden" name="action" value="save">
                     <div class="mb-5">
                         <label for="nama_jadwal" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Nama Jadwal</label>
-                        <input type="text" name="nama_jadwal" id="nama_jadwal" required class="block w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:text-white dark:placeholder-slate-400 transition-all duration-200" placeholder="cth: Jam Kantor Normal">
+                        <input type="text" name="nama_jadwal" id="nama_jadwal" maxlength="100" required class="block w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:text-white dark:placeholder-slate-400 transition-all duration-200" placeholder="cth: Jam Kantor Normal">
                     </div>
                     <div class="grid grid-cols-2 gap-4 mb-5">
                         <div>
@@ -75,10 +75,10 @@ if (!$is_spa_request) {
                         </div>
                     </div>
                     <div class="mb-5">
-                        <label for="status" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Status</label>
-                        <select name="status" id="status" class="block w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:text-white transition-all duration-200">
-                            <option value="aktif">Aktif</option>
-                            <option value="nonaktif">Nonaktif</option>
+                        <label for="is_active" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Status</label>
+                        <select name="is_active" id="is_active" class="block w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:text-white transition-all duration-200">
+                            <option value="1">Aktif</option>
+                            <option value="0">Non-Aktif</option>
                         </select>
                     </div>
                 </form>
@@ -86,33 +86,6 @@ if (!$is_spa_request) {
             <div class="bg-slate-50 dark:bg-slate-900/50 px-6 py-4 sm:px-6 sm:flex sm:flex-row-reverse gap-3">
                 <button type="button" id="save-jadwal-btn" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-base font-medium text-white focus:outline-none sm:ml-3 sm:w-auto sm:text-sm transition-all duration-200">Simpan</button>
                 <button type="button" onclick="closeJadwalModal()" class="w-full inline-flex justify-center rounded-xl border border-slate-300 dark:border-slate-600 shadow-sm px-4 py-2.5 bg-white dark:bg-slate-800 text-base font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 focus:outline-none sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm transition-all duration-200">Batal</button>
-            </div>
-        </div>
-    </div>
-</div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-4 mb-4">
-                        <div>
-                            <label for="jam_masuk" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Jam Masuk</label>
-                            <input type="time" name="jam_masuk" id="jam_masuk" required class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-primary focus:ring-primary sm:text-sm">
-                        </div>
-                        <div>
-                            <label for="jam_pulang" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Jam Pulang</label>
-                            <input type="time" name="jam_pulang" id="jam_pulang" required class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-primary focus:ring-primary sm:text-sm">
-                        </div>
-                    </div>
-                    <div class="mb-4">
-                        <label for="is_active" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Status</label>
-                        <select name="is_active" id="is_active" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-primary focus:ring-primary sm:text-sm">
-                            <option value="1">Aktif</option>
-                            <option value="0">Non-Aktif</option>
-                        </select>
-                    </div>
-                </form>
-            </div>
-            <div class="bg-gray-50 dark:bg-gray-700 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                <button type="button" id="save-jadwal-btn" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-primary text-base font-medium text-white hover:bg-primary-600 focus:outline-none sm:ml-3 sm:w-auto sm:text-sm">Simpan</button>
-                <button type="button" onclick="closeJadwalModal()" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-gray-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">Batal</button>
             </div>
         </div>
     </div>

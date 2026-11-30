@@ -37,8 +37,20 @@ $layout_mode = $_COOKIE['layout_mode'] ?? 'sidebar'; // 'sidebar' or 'icon_menu'
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap" rel="stylesheet">
     <!-- Flatpickr CSS -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <?php $v=date("Ymd"); ?>
-    <link rel="stylesheet" href="<?= base_url('assets/css/style.css?v='.$v) ?>">
+    <?php
+    $v = @filemtime(PROJECT_ROOT . '/assets/js/main.js') ?: date("YmdHi");
+    $assetV = $v;
+    $assetFiles = glob(PROJECT_ROOT . '/assets/js/{,hr/,hr/portal/}*.js', GLOB_BRACE) ?: [];
+    foreach ($assetFiles as $af) {
+        $mt = @filemtime($af);
+        if ($mt && $mt > $assetV) {
+            $assetV = $mt;
+        }
+    }
+    $cssV = @filemtime(PROJECT_ROOT . '/assets/css/style.css') ?: $v;
+    ?>
+    <link rel="stylesheet" href="<?= base_url('assets/css/style.css?v='.$cssV) ?>">
+    <script>window.APP_ASSET_VERSION = '<?= $assetV ?>';</script>
     <!-- Main JS (Global Helpers) -->
     <script src="<?= base_url('assets/js/main.js?v='.$v) ?>"></script>
     <!-- Favicon  -->

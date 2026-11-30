@@ -1,4 +1,5 @@
 let activeDateFilter = null;
+const absensiMap = new Map();
 
 function initAbsensiPage() {
     if (document.getElementById('absensi-table-body')) {
@@ -128,7 +129,10 @@ function loadAbsensi() {
                     return;
                 }
                 
+                absensiMap.clear();
                 data.data.forEach(item => {
+                    const itemId = Number(item.id);
+                    absensiMap.set(itemId, item);
                     // Helper untuk inisial nama
                     const getInitials = (name) => name ? name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : '?';
                     
@@ -210,7 +214,7 @@ function loadAbsensi() {
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                 <div class="flex justify-end space-x-2">
                                     ${photoBtn}
-                                    <button onclick='editAbsensi(${itemJson})' class="p-1.5 rounded-md text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/20 transition-colors" title="Edit">
+                                    <button type="button" onclick="editAbsensi(${itemId})" class="p-1.5 rounded-md text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/20 transition-colors" title="Edit">
                                         <i class="bi bi-pencil-square text-lg"></i>
                                     </button>
                                     <button onclick="deleteAbsensi(${item.id})" class="p-1.5 rounded-md text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors" title="Hapus">
@@ -315,7 +319,11 @@ function closeAbsensiModal() {
     document.getElementById('absensiModal').classList.add('hidden');
 }
 
-function editAbsensi(item) {
+function editAbsensi(idOrItem) {
+    const item = typeof idOrItem === 'object' && idOrItem !== null
+        ? idOrItem
+        : absensiMap.get(Number(idOrItem));
+    if (!item) return;
     openAbsensiModal(false);
     document.getElementById('absensi-id').value = item.id;
     document.getElementById('absensi-action').value = 'save';

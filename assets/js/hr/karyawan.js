@@ -1,3 +1,5 @@
+const karyawanMap = new Map();
+
 function initKaryawanPage() {
     if (document.getElementById('karyawan-table-body')) {
         loadKaryawan();
@@ -125,7 +127,10 @@ function loadKaryawan() {
                     tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-gray-500 dark:text-gray-400">Tidak ada data karyawan.</td></tr>';
                     return;
                 }
+                karyawanMap.clear();
                 data.data.forEach(item => {
+                    const itemId = Number(item.id);
+                    karyawanMap.set(itemId, item);
                     const statusBadge = item.status === 'aktif'
                         ? '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Aktif</span>'
                         : '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Nonaktif</span>';
@@ -151,7 +156,7 @@ function loadKaryawan() {
                             <td class="px-6 py-4 whitespace-nowrap text-center">${item.status === 'probation' ? probationBadge : statusBadge}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                 <div class="flex justify-end gap-2">
-                                    <button onclick='editKaryawan(${itemJson})' class="p-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded-md transition-colors" title="Edit"><i class="bi bi-pencil-square"></i></button>
+                                    <button type="button" onclick="editKaryawan(${itemId})" class="p-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded-md transition-colors" title="Edit"><i class="bi bi-pencil-square"></i></button>
                                     <button onclick="deleteKaryawan(${item.id})" class="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-md transition-colors" title="Hapus"><i class="bi bi-trash"></i></button>
                                 ${item.status === 'aktif' ? 
                                     `<button onclick="initiateOffboarding(${item.id}, '${item.nama_lengkap}')" class="p-1.5 bg-orange-50 text-orange-600 hover:bg-orange-100 rounded-md transition-colors" title="Mulai Offboarding"><i class="bi bi-person-dash"></i></button>` 
@@ -466,7 +471,11 @@ function closeKaryawanModal() {
     document.getElementById('karyawanModal').classList.add('hidden');
 }
 
-function editKaryawan(item) {
+function editKaryawan(idOrItem) {
+    const item = typeof idOrItem === 'object' && idOrItem !== null
+        ? idOrItem
+        : karyawanMap.get(Number(idOrItem));
+    if (!item) return;
     openKaryawanModal(false);
     document.getElementById('karyawan-id').value = item.id;
     document.getElementById('karyawan-action').value = 'save';

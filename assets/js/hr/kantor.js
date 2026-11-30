@@ -2,6 +2,7 @@ let kantorMap = null;
 let kantorMarker = null;
 let kantorCircle = null;
 let isGpsLocked = false;
+const kantorDataMap = new Map();
 
 const DEFAULT_COORDS = {
     lat: 0.7913706711114893,
@@ -71,8 +72,10 @@ function loadKantor() {
                     return;
                 }
                 
+                kantorDataMap.clear();
                 data.data.forEach(item => {
-                    const itemJson = JSON.stringify(item).replace(/'/g, "&#39;");
+                    const itemId = Number(item.id);
+                    kantorDataMap.set(itemId, item);
                     
                     const coordsDisplay = (item.latitude !== null && item.longitude !== null && item.latitude !== '' && item.longitude !== '')
                         ? `<span class="font-mono text-xs bg-slate-100 dark:bg-slate-700/60 text-slate-800 dark:text-slate-200 px-2 py-1 rounded-lg select-all">${parseFloat(item.latitude).toFixed(6)}, ${parseFloat(item.longitude).toFixed(6)}</span>`
@@ -95,7 +98,7 @@ function loadKantor() {
                             <td class="px-6 py-4 whitespace-nowrap text-center text-sm font-medium text-slate-700 dark:text-slate-300">${item.attendance_radius} m</td>
                             <td class="px-6 py-4 whitespace-nowrap text-center text-sm">${geofenceBadge}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                <button type="button" onclick='editKantor(${itemJson})' class="inline-flex items-center text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 mr-3 transition-colors">
+                                <button type="button" onclick="editKantor(${itemId})" class="inline-flex items-center text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 mr-3 transition-colors">
                                     <i class="bi bi-pencil-square mr-1"></i> Edit
                                 </button>
                                 <button type="button" onclick="deleteKantor(${item.id})" class="inline-flex items-center text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 transition-colors">
@@ -307,7 +310,11 @@ function closeKantorModal() {
     document.getElementById('kantorModal').classList.add('hidden');
 }
 
-function editKantor(item) {
+function editKantor(idOrItem) {
+    const item = typeof idOrItem === 'object' && idOrItem !== null
+        ? idOrItem
+        : kantorDataMap.get(Number(idOrItem));
+    if (!item) return;
     openKantorModal(false);
     document.getElementById('kantor-id').value = item.id;
     document.getElementById('modal-title').innerHTML = '<i class="bi bi-geo-alt-fill text-blue-500 mr-2"></i> Edit Kantor';
