@@ -1,17 +1,24 @@
 # Environment files
 .env
-.env.local
-.env.production
+.env.*
+!.env.example
 
-# Log files
+# Log & error files
 *.log
 error_log
 error_log.*
+includes/phpqrcode/errors.txt
 
-# Debug files
+# Debug, scratch, and maintenance scripts
 debug_*.php
 */debug_*.php
 *_debug.php
+reset_password.php
+cek_users.php
+generate_password.php
+scratch/
+.devin/
+artifact/
 
 # Uploads and storage (contains user data)
 uploads/*
@@ -60,4 +67,3 @@ sess_*
 
 # Database dumps
 *.sql
-!app_hris.sql
