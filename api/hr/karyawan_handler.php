@@ -1,6 +1,7 @@
 <?php
 header('Content-Type: application/json');
 require_once __DIR__ . '/../../includes/bootstrap.php';
+require_once PROJECT_ROOT . '/includes/ReportBuilders/KaryawanReportService.php';
 
 // Cek autentikasi
 if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
@@ -13,21 +14,49 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
 // Hanya admin yang boleh mengubah data karyawan
 $method = $_SERVER['REQUEST_METHOD'];
 if ($method === 'POST') {
-    $user_role = $_SESSION['role'] ?? '';
-    if ($user_role !== 'admin') {
+    $user_role = strtolower((string)($_SESSION['role'] ?? ''));
+    $role_id = (int)($_SESSION['role_id'] ?? 0);
+    if ($user_role !== 'admin' && $role_id !== 1) {
         http_response_code(403);
         echo json_encode(['success' => false, 'message' => 'Anda tidak memiliki izin untuk melakukan operasi ini. Hanya admin yang boleh mengubah data karyawan.']);
         exit;
     }
     verify_csrf_token();
+} elseif ($method !== 'GET') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Metode request tidak diizinkan.']);
+    exit;
 }
 
 $conn = Database::getInstance()->getConnection();
 
+function verify_optional_fk(mysqli $conn, string $table, ?int $id, string $label): void {
+    if ($id === null) {
+        return;
+    }
+    $allowed = ['hr_jabatan', 'hr_divisi', 'hr_kantor', 'hr_golongan_gaji', 'hr_jadwal_kerja', 'hr_karyawan'];
+    if (!in_array($table, $allowed, true)) {
+        throw new Exception("Referensi tabel tidak valid.");
+    }
+    $stmt = $conn->prepare("SELECT id FROM {$table} WHERE id = ? LIMIT 1");
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
+    $found = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$found) {
+        throw new Exception("{$label} yang dipilih tidak ditemukan.");
+    }
+}
+
 try {
     if ($method === 'GET' && (!isset($_GET['action']) || $_GET['action'] === 'list')) {
-        // Ambil data karyawan dengan filter pencarian dan status
-        $sql = "SELECT k.*, j.nama_jabatan, d.nama_divisi, jk.nama_jadwal, kt.nama_kantor, gg.nama_golongan as nama_golongan_gaji, u.username as username_user,
+        // Ambil data karyawan dengan filter pencarian, status, divisi, jabatan, dan kantor
+        $sql = "SELECT k.*, j.nama_jabatan, COALESCE(j.tunjangan, 0) as tunjangan_jabatan,
+                d.nama_divisi, jk.nama_jadwal, jk.jam_masuk, jk.jam_pulang,
+                kt.nama_kantor, kt.jenis_kantor,
+                gg.nama_golongan as nama_golongan_gaji, COALESCE(gg.gaji_pokok, 0) as gaji_pokok,
+                atasan.nama_lengkap as nama_atasan,
+                u.username as username_user,
                 (SELECT id FROM hr_evaluasi_probation WHERE karyawan_id = k.id ORDER BY created_at DESC LIMIT 1) as latest_probation_evaluation_id,
                 (SELECT COUNT(*) FROM hr_evaluasi_probation WHERE karyawan_id = k.id) as probation_history_count,
                 (SELECT COUNT(*) FROM hr_riwayat_gaji WHERE karyawan_id = k.id) as salary_history_count
@@ -37,6 +66,7 @@ try {
                 LEFT JOIN hr_divisi d ON k.divisi_id = d.id
                 LEFT JOIN hr_kantor kt ON k.kantor_id = kt.id
                 LEFT JOIN hr_golongan_gaji gg ON k.golongan_gaji_id = gg.id
+                LEFT JOIN hr_karyawan atasan ON k.atasan_id = atasan.id
                 LEFT JOIN users u ON k.user_id = u.id
                 WHERE 1=1";
         
@@ -44,17 +74,47 @@ try {
         $types = "";
 
         if (!empty($_GET['search'])) {
-            $search = "%" . $_GET['search'] . "%";
-            $sql .= " AND (k.nip LIKE ? OR k.nama_lengkap LIKE ?)";
+            $search = "%" . trim((string)$_GET['search']) . "%";
+            $sql .= " AND (k.nip LIKE ? OR k.nama_lengkap LIKE ? OR k.email LIKE ? OR k.no_hp LIKE ?)";
             $params[] = $search;
             $params[] = $search;
-            $types .= "ss";
+            $params[] = $search;
+            $params[] = $search;
+            $types .= "ssss";
         }
 
         if (!empty($_GET['status'])) {
+            $statusFilter = strtolower(trim((string)$_GET['status']));
+            if (!in_array($statusFilter, KaryawanReportService::VALID_STATUSES, true)) {
+                throw new Exception("Filter status karyawan tidak valid.");
+            }
             $sql .= " AND k.status = ?";
-            $params[] = $_GET['status'];
+            $params[] = $statusFilter;
             $types .= "s";
+        }
+
+        if (!empty($_GET['divisi_id'])) {
+            $sql .= " AND k.divisi_id = ?";
+            $params[] = (int)$_GET['divisi_id'];
+            $types .= "i";
+        }
+
+        if (!empty($_GET['jabatan_id'])) {
+            $sql .= " AND k.jabatan_id = ?";
+            $params[] = (int)$_GET['jabatan_id'];
+            $types .= "i";
+        }
+
+        if (!empty($_GET['kantor_id'])) {
+            $sql .= " AND k.kantor_id = ?";
+            $params[] = (int)$_GET['kantor_id'];
+            $types .= "i";
+        }
+
+        if (!empty($_GET['golongan_gaji_id'])) {
+            $sql .= " AND k.golongan_gaji_id = ?";
+            $params[] = (int)$_GET['golongan_gaji_id'];
+            $types .= "i";
         }
 
         $sql .= " ORDER BY k.nama_lengkap ASC";
@@ -67,14 +127,41 @@ try {
         $stmt->execute();
         $result = $stmt->get_result();
         $data = $result->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
         
         echo json_encode(['success' => true, 'data' => $data]);
+
+    } elseif ($method === 'GET' && isset($_GET['action']) && $_GET['action'] === 'master_report') {
+        check_permission('hr_karyawan', 'menu');
+
+        $status = strtolower(trim((string)($_GET['status'] ?? '')));
+        if ($status !== '' && !in_array($status, KaryawanReportService::VALID_STATUSES, true)) {
+            throw new Exception("Filter status karyawan tidak valid.");
+        }
+
+        $filters = [
+            'search'           => trim((string)($_GET['search'] ?? '')),
+            'status'           => $status,
+            'divisi_id'        => !empty($_GET['divisi_id']) ? (int)$_GET['divisi_id'] : null,
+            'jabatan_id'       => !empty($_GET['jabatan_id']) ? (int)$_GET['jabatan_id'] : null,
+            'kantor_id'        => !empty($_GET['kantor_id']) ? (int)$_GET['kantor_id'] : null,
+            'golongan_gaji_id' => !empty($_GET['golongan_gaji_id']) ? (int)$_GET['golongan_gaji_id'] : null,
+        ];
+
+        $service = new KaryawanReportService($conn);
+        $report = $service->getMasterEmployeeReport($filters);
+        // Nama/teks dari database tetap harus menghasilkan JSON valid meski ada byte UTF-8 lama yang rusak.
+        echo json_encode(
+            ['success' => true, 'data' => $report],
+            JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+        );
 
     } elseif ($method === 'GET' && isset($_GET['action']) && $_GET['action'] === 'get_stats') {
         $sql = "SELECT 
                     COUNT(CASE WHEN status = 'aktif' THEN 1 END) as aktif,
                     COUNT(CASE WHEN status = 'nonaktif' THEN 1 END) as nonaktif,
                     COUNT(CASE WHEN status = 'probation' THEN 1 END) as probation,
+                    COUNT(CASE WHEN status = 'kontrak' THEN 1 END) as kontrak,
                     COUNT(*) as total
                 FROM hr_karyawan";
         $result = $conn->query($sql);
@@ -83,8 +170,6 @@ try {
 
     } elseif ($method === 'GET' && isset($_GET['action']) && $_GET['action'] === 'get_org_chart_data') {
         // Ambil data untuk struktur organisasi
-        // Asumsi: tabel hr_karyawan memiliki kolom atasan_id yang merujuk ke id atasan
-        // Jika kolom tersebut belum ada, query ini mungkin perlu disesuaikan atau kolom ditambahkan
         $divisi_id = !empty($_GET['divisi_id']) ? (int)$_GET['divisi_id'] : null;
         
         $sql = "SELECT k.id, k.nama_lengkap, j.nama_jabatan, d.nama_divisi, k.atasan_id, u.foto_profil
@@ -95,16 +180,24 @@ try {
                 WHERE k.status = 'aktif'";
         
         if ($divisi_id) {
-            $sql .= " AND k.divisi_id = $divisi_id";
+            $sql .= " AND k.divisi_id = ?";
+            $stmt = $conn->prepare($sql);
+            $stmt->bind_param("i", $divisi_id);
+            $stmt->execute();
+            $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+            $stmt->close();
+        } else {
+            $result = $conn->query($sql);
+            $data = $result->fetch_all(MYSQLI_ASSOC);
         }
-        
-        $result = $conn->query($sql);
-        $data = $result->fetch_all(MYSQLI_ASSOC);
         
         echo json_encode(['success' => true, 'data' => $data]);
 
     } elseif ($method === 'GET' && isset($_GET['action']) && $_GET['action'] === 'get_detail') {
-        $id = (int)$_GET['id'];
+        $id = !empty($_GET['id']) ? (int)$_GET['id'] : 0;
+        if ($id <= 0) {
+            throw new Exception("ID karyawan tidak valid.");
+        }
         $sql = "SELECT k.*, j.nama_jabatan, d.nama_divisi, jk.nama_jadwal, kt.nama_kantor, u.foto_profil
                 FROM hr_karyawan k 
                 LEFT JOIN hr_jabatan j ON k.jabatan_id = j.id 
@@ -199,7 +292,10 @@ try {
         echo json_encode(['success' => true, 'data' => $data]);
 
     } elseif ($method === 'POST' && isset($_POST['action']) && $_POST['action'] === 'get_probation_history') {
-        $karyawan_id = (int)$_POST['karyawan_id'];
+        $karyawan_id = !empty($_POST['karyawan_id']) ? (int)$_POST['karyawan_id'] : 0;
+        if ($karyawan_id <= 0) {
+            throw new Exception("ID karyawan tidak valid.");
+        }
         
         $sql = "SELECT ep.*, u.nama_lengkap as nama_penilai 
                 FROM hr_evaluasi_probation ep
@@ -211,11 +307,15 @@ try {
         $stmt->bind_param("i", $karyawan_id);
         $stmt->execute();
         $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
         
         echo json_encode(['success' => true, 'data' => $data]);
 
     } elseif ($method === 'POST' && isset($_POST['action']) && $_POST['action'] === 'get_salary_history') {
-        $karyawan_id = (int)$_POST['karyawan_id'];
+        $karyawan_id = !empty($_POST['karyawan_id']) ? (int)$_POST['karyawan_id'] : 0;
+        if ($karyawan_id <= 0) {
+            throw new Exception("ID karyawan tidak valid.");
+        }
         
         $sql = "SELECT * FROM hr_riwayat_gaji 
                 WHERE karyawan_id = ? 
@@ -225,6 +325,7 @@ try {
         $stmt->bind_param("i", $karyawan_id);
         $stmt->execute();
         $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
         
         echo json_encode(['success' => true, 'data' => $data]);
 
@@ -265,17 +366,58 @@ try {
             }
             $no_hp = !empty($_POST['no_hp']) ? trim($_POST['no_hp']) : null;
             $email = !empty($_POST['email']) ? trim($_POST['email']) : null;
-            $tanggal_masuk = !empty($_POST['tanggal_masuk']) ? $_POST['tanggal_masuk'] : null;
+            $tanggal_masuk = !empty($_POST['tanggal_masuk']) ? trim((string)$_POST['tanggal_masuk']) : null;
             if (!$tanggal_masuk) {
                 throw new Exception("Tanggal masuk wajib diisi.");
             }
-            $tanggal_berakhir_kontrak = !empty($_POST['tanggal_berakhir_kontrak']) ? $_POST['tanggal_berakhir_kontrak'] : null;
-            $status = !empty($_POST['status']) ? $_POST['status'] : 'aktif';
-            $npwp = !empty($_POST['npwp']) ? trim($_POST['npwp']) : null;
-            $status_ptkp = $_POST['status_ptkp'] ?? 'TK/0';
-            $ikut_bpjs_kes = isset($_POST['ikut_bpjs_kes']) ? 1 : 0;
-            $ikut_bpjs_tk = isset($_POST['ikut_bpjs_tk']) ? 1 : 0;
+            if (!KaryawanReportService::isValidDate($tanggal_masuk)) {
+                throw new Exception("Format tanggal masuk tidak valid (gunakan YYYY-MM-DD).");
+            }
+
+            $tanggal_berakhir_kontrak = !empty($_POST['tanggal_berakhir_kontrak']) ? trim((string)$_POST['tanggal_berakhir_kontrak']) : null;
+            if ($tanggal_berakhir_kontrak !== null) {
+                if (!KaryawanReportService::isValidDate($tanggal_berakhir_kontrak)) {
+                    throw new Exception("Format tanggal berakhir kontrak tidak valid (gunakan YYYY-MM-DD).");
+                }
+                if ($tanggal_berakhir_kontrak < $tanggal_masuk) {
+                    throw new Exception("Tanggal berakhir kontrak tidak boleh lebih awal dari tanggal masuk.");
+                }
+            }
+
+            $status = !empty($_POST['status']) ? strtolower(trim((string)$_POST['status'])) : 'aktif';
+            if (!in_array($status, KaryawanReportService::VALID_STATUSES, true)) {
+                throw new Exception("Status karyawan tidak valid.");
+            }
+
+            $npwp = !empty($_POST['npwp']) ? trim((string)$_POST['npwp']) : null;
+            if ($npwp !== null && mb_strlen($npwp, 'UTF-8') > 20) {
+                throw new Exception("NPWP maksimal 20 karakter.");
+            }
+
+            $status_ptkp = trim((string)($_POST['status_ptkp'] ?? 'TK/0'));
+            $validPtkp = ['TK/0', 'K/0', 'K/1', 'K/2', 'K/3'];
+            if (!in_array($status_ptkp, $validPtkp, true)) {
+                throw new Exception("Status PTKP tidak valid.");
+            }
+
+            $ikut_bpjs_kes = (!empty($_POST['ikut_bpjs_kes']) && in_array($_POST['ikut_bpjs_kes'], [1, '1', true, 'true', 'on'], true)) ? 1 : 0;
+            $ikut_bpjs_tk = (!empty($_POST['ikut_bpjs_tk']) && in_array($_POST['ikut_bpjs_tk'], [1, '1', true, 'true', 'on'], true)) ? 1 : 0;
             $user_id = !empty($_POST['user_id']) && $_POST['user_id'] !== '0' ? (int)$_POST['user_id'] : null;
+
+            if (mb_strlen($nip, 'UTF-8') > 50) {
+                throw new Exception("NIP maksimal 50 karakter.");
+            }
+            if (mb_strlen($nama_lengkap, 'UTF-8') > 100) {
+                throw new Exception("Nama lengkap maksimal 100 karakter.");
+            }
+
+            // Validasi referensi master data jika diisi
+            verify_optional_fk($conn, 'hr_jabatan', $jabatan_id, 'Jabatan');
+            verify_optional_fk($conn, 'hr_divisi', $divisi_id, 'Divisi');
+            verify_optional_fk($conn, 'hr_kantor', $kantor_id, 'Kantor');
+            verify_optional_fk($conn, 'hr_golongan_gaji', $golongan_gaji_id, 'Golongan gaji');
+            verify_optional_fk($conn, 'hr_jadwal_kerja', $jadwal_kerja_id, 'Jadwal kerja');
+            verify_optional_fk($conn, 'hr_karyawan', $atasan_id, 'Atasan langsung');
 
             // Validasi tanggal lahir (setelah konversi ke YYYY-MM-DD)
             if ($tanggal_lahir) {
@@ -545,7 +687,13 @@ try {
                 }
 
                 $conn->commit();
-                echo json_encode(['success' => true, 'message' => 'Data karyawan dan akun login berhasil dibuat. Username: ' . $nip . ' | Password default: ' . $nip]);
+                if (!empty($_SESSION['username'])) {
+                    log_activity($_SESSION['username'], $id ? 'Update Karyawan' : 'Tambah Karyawan', "NIP: {$nip}, Nama: {$nama_lengkap}");
+                }
+                $successMessage = $id
+                    ? 'Data karyawan berhasil diperbarui.'
+                    : 'Data karyawan dan akun login berhasil dibuat. Username: ' . $nip . ' | Password default: ' . $nip;
+                echo json_encode(['success' => true, 'message' => $successMessage]);
             } catch (Exception $e) {
                 $conn->rollback();
                 throw $e;
@@ -556,7 +704,7 @@ try {
             if (!$id) throw new Exception("ID tidak valid.");
 
             // Verifikasi bahwa karyawan ada sebelum menghapus
-            $stmt_check = $conn->prepare("SELECT id FROM hr_karyawan WHERE id = ?");
+            $stmt_check = $conn->prepare("SELECT id, nip, nama_lengkap FROM hr_karyawan WHERE id = ?");
             $stmt_check->bind_param("i", $id);
             $stmt_check->execute();
             $exists = $stmt_check->get_result()->fetch_assoc();
@@ -581,19 +729,44 @@ try {
                 $stmt->close();
 
                 $conn->commit();
+                if (!empty($_SESSION['username'])) {
+                    log_activity($_SESSION['username'], 'Hapus Karyawan', "NIP: {$exists['nip']}, Nama: {$exists['nama_lengkap']}");
+                }
                 echo json_encode(['success' => true, 'message' => 'Data karyawan berhasil dihapus.']);
             } catch (Exception $e) {
                 $conn->rollback();
+                if ($e instanceof mysqli_sql_exception && (int)$e->getCode() === 1451) {
+                    throw new Exception("Karyawan tidak dapat dihapus karena masih memiliki data terkait (cuti/lembur/klaim/dokumen). Ubah status menjadi Nonaktif sebagai gantinya.");
+                }
                 throw $e;
             }
-        }elseif ($action === 'save_probation_evaluation') {
-            $karyawan_id = (int)$_POST['karyawan_id'];
-            $tanggal_evaluasi = $_POST['tanggal_evaluasi'];
-            $skor_teknis = (int)$_POST['skor_teknis'];
-            $skor_budaya = (int)$_POST['skor_budaya'];
-            $rekomendasi = $_POST['rekomendasi'];
-            $catatan = $_POST['catatan'];
-            $penilai_id = $_SESSION['user_id'];
+        } elseif ($action === 'save_probation_evaluation') {
+            $karyawan_id = !empty($_POST['karyawan_id']) ? (int)$_POST['karyawan_id'] : 0;
+            $tanggal_evaluasi = trim((string)($_POST['tanggal_evaluasi'] ?? ''));
+            $skor_teknis_raw = $_POST['skor_teknis'] ?? '';
+            $skor_budaya_raw = $_POST['skor_budaya'] ?? '';
+            $rekomendasi = trim((string)($_POST['rekomendasi'] ?? ''));
+            $catatan = trim((string)($_POST['catatan'] ?? ''));
+            $penilai_id = $_SESSION['user_id'] ?? null;
+
+            if ($karyawan_id <= 0) {
+                throw new Exception("ID karyawan tidak valid.");
+            }
+            if (!KaryawanReportService::isValidDate($tanggal_evaluasi)) {
+                throw new Exception("Tanggal evaluasi tidak valid.");
+            }
+            if (!is_numeric($skor_teknis_raw) || (int)$skor_teknis_raw < 0 || (int)$skor_teknis_raw > 100 ||
+                !is_numeric($skor_budaya_raw) || (int)$skor_budaya_raw < 0 || (int)$skor_budaya_raw > 100) {
+                throw new Exception("Skor teknis dan budaya harus bernilai antara 0 sampai 100.");
+            }
+            $skor_teknis = (int)$skor_teknis_raw;
+            $skor_budaya = (int)$skor_budaya_raw;
+            if (!in_array($rekomendasi, ['angkat_tetap', 'perpanjang_probation', 'terminasi'], true)) {
+                throw new Exception("Rekomendasi evaluasi tidak valid.");
+            }
+            if ($catatan === '') {
+                throw new Exception("Catatan evaluasi wajib diisi.");
+            }
 
             // Verifikasi karyawan ada
             $stmt_check = $conn->prepare("SELECT id FROM hr_karyawan WHERE id = ?");
@@ -640,10 +813,13 @@ try {
                 throw $e;
             }
         } elseif ($action === 'update_atasan') {
-            $karyawan_id = (int)$_POST['karyawan_id'];
-            $atasan_id = (int)$_POST['atasan_id'];
+            $karyawan_id = !empty($_POST['karyawan_id']) ? (int)$_POST['karyawan_id'] : 0;
+            $atasan_id = !empty($_POST['atasan_id']) ? (int)$_POST['atasan_id'] : null;
 
-            if ($karyawan_id === $atasan_id) {
+            if ($karyawan_id <= 0) {
+                throw new Exception("ID karyawan tidak valid.");
+            }
+            if ($atasan_id !== null && $karyawan_id === $atasan_id) {
                 throw new Exception("Karyawan tidak bisa menjadi atasan untuk dirinya sendiri.");
             }
 
@@ -659,7 +835,7 @@ try {
             }
 
             // Jika atasan_id tidak kosong, verifikasi atasan juga ada
-            if ($atasan_id) {
+            if ($atasan_id !== null) {
                 $stmt_check_atasan = $conn->prepare("SELECT id FROM hr_karyawan WHERE id = ?");
                 $stmt_check_atasan->bind_param("i", $atasan_id);
                 $stmt_check_atasan->execute();
@@ -671,8 +847,6 @@ try {
                 }
             }
 
-            // TODO: Tambahkan validasi siklus (circular dependency) di sini jika diperlukan
-
             $conn->begin_transaction();
             try {
                 $stmt = $conn->prepare("UPDATE hr_karyawan SET atasan_id = ? WHERE id = ?");
@@ -680,10 +854,6 @@ try {
 
                 if (!$stmt->execute()) {
                     throw new Exception("Gagal memperbarui atasan: " . $stmt->error);
-                }
-
-                if ($stmt->affected_rows === 0) {
-                    throw new Exception("Tidak ada perubahan data atau karyawan tidak ditemukan.");
                 }
                 $stmt->close();
 

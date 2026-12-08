@@ -900,12 +900,16 @@ document.addEventListener('DOMContentLoaded', function () {
     // Intercept clicks on internal links
     document.body.addEventListener('click', e => {
         const link = e.target.closest('a');
-        // Check if it's an internal, navigable link that doesn't open a new tab or has the 'data-spa-ignore' attribute
-        if (link && link.href && link.target !== '_blank' && new URL(link.href).origin === window.location.origin && link.getAttribute('data-spa-ignore') === null) {
-            e.preventDefault();
-            if (new URL(link.href).pathname !== window.location.pathname) {
-                navigate(link.href);
-            }
+        if (!link || !link.href || link.target === '_blank' || link.hasAttribute('data-spa-ignore') || link.hasAttribute('download')) return;
+
+        const destination = new URL(link.href, window.location.href);
+        // Only route same-origin web pages through the SPA. Blob/data URLs are
+        // resources (often downloads), not valid History API navigation targets.
+        if (!['http:', 'https:'].includes(destination.protocol) || destination.origin !== window.location.origin) return;
+
+        e.preventDefault();
+        if (destination.pathname !== window.location.pathname || destination.search !== window.location.search) {
+            navigate(destination.href);
         }
     });
 

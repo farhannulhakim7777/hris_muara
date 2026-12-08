@@ -1,4 +1,4 @@
-const requestSuratMap = new Map();
+var requestSuratMap = new Map();
 
 function escapeHtmlRequestSurat(value) {
     if (value === null || value === undefined) return '';

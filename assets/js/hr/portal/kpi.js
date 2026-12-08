@@ -1,5 +1,5 @@
-let kpiChartInstance = null;
-const portalKpiMap = new Map();
+var portalKpiChartInstance = null;
+var portalKpiMap = new Map();
 
 function escapeHtmlPortalKpi(value) {
     if (value === null || value === undefined) return '';
@@ -23,6 +23,10 @@ async function parsePortalKpiResponse(response) {
 }
 
 function initPortalKpiPage() {
+    if (portalKpiChartInstance) {
+        try { portalKpiChartInstance.destroy(); } catch (e) {}
+        portalKpiChartInstance = null;
+    }
     const yearSelect = document.getElementById('kpi-filter-tahun');
     if (yearSelect) {
         const currentYear = new Date().getFullYear();
@@ -87,8 +91,8 @@ function renderKpiChart(data) {
     const ctx = document.getElementById('kpi-chart');
     if (!ctx) return;
 
-    if (kpiChartInstance) {
-        kpiChartInstance.destroy();
+    if (portalKpiChartInstance) {
+        portalKpiChartInstance.destroy();
     }
 
     const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -101,7 +105,7 @@ function renderKpiChart(data) {
         }
     });
 
-    kpiChartInstance = new Chart(ctx, {
+    portalKpiChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
             labels: months,

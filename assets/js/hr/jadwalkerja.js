@@ -1,4 +1,4 @@
-const jadwalMap = new Map();
+var jadwalMap = new Map();
 
 function escapeHtmlJadwal(value) {
     if (value === null || value === undefined) return '';

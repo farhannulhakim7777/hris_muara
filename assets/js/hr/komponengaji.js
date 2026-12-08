@@ -1,4 +1,4 @@
-const komponenMap = new Map();
+var komponenMap = new Map();
 
 function escapeHtmlKomponen(value) {
     if (value === null || value === undefined) return '';

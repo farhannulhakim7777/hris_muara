@@ -1,6 +1,10 @@
-let qrRefreshInterval;
+var qrRefreshInterval;
 
 function initQrCodeGeneratorPage() {
+    if (qrRefreshInterval) {
+        clearInterval(qrRefreshInterval);
+        qrRefreshInterval = null;
+    }
     loadKantorOptions();
 }
 
@@ -55,7 +59,13 @@ function generateQrCode() {
     // Auto refresh preview setiap 30 detik agar tidak kadaluarsa saat ditampilkan
     if (qrRefreshInterval) clearInterval(qrRefreshInterval);
     qrRefreshInterval = setInterval(() => {
-        qrImage.src = `${qrUrlRaw}&t=${new Date().getTime()}`;
+        const imgEl = document.getElementById('qr-image');
+        if (!imgEl) {
+            clearInterval(qrRefreshInterval);
+            qrRefreshInterval = null;
+            return;
+        }
+        imgEl.src = `${qrUrlRaw}?t=${Date.now()}`;
     }, 30000);
 
     document.getElementById('preview-title').textContent = lokasiLabel;
@@ -66,12 +76,17 @@ function generateQrCode() {
 }
 
 function printQrCode() {
-    const printContent = document.getElementById('qr-preview-container').innerHTML;
-    const originalContent = document.body.innerHTML;
+    const printContainer = document.getElementById('qr-preview-container');
+    if (!printContainer) return;
+    const printContent = printContainer.innerHTML;
 
-    // Simple print trick: replace body, print, restore
-    // Note: A better way is using a print-specific CSS class or a separate window
     const win = window.open('', '', 'height=700,width=700');
+    if (!win) {
+        if (typeof showToast === 'function') {
+            showToast('Popup diblokir browser. Izinkan popup untuk mencetak QR Code.', 'error');
+        }
+        return;
+    }
     win.document.write('<html><head><title>Print QR Code</title>');
     win.document.write('<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">'); // Optional styling
     win.document.write('</head><body class="flex items-center justify-center h-screen">');

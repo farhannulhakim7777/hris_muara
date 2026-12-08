@@ -1,10 +1,10 @@
-let kantorMap = null;
-let kantorMarker = null;
-let kantorCircle = null;
-let isGpsLocked = false;
-const kantorDataMap = new Map();
+var kantorMap = null;
+var kantorMarker = null;
+var kantorCircle = null;
+var isGpsLocked = false;
+var kantorDataMap = new Map();
 
-const DEFAULT_COORDS = {
+var DEFAULT_COORDS = {
     lat: 0.7913706711114893,
     lng: 127.38612602822592,
     radius: 10

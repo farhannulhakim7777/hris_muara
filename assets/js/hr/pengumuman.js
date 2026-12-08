@@ -1,4 +1,4 @@
-const pengumumanMap = new Map();
+var pengumumanMap = new Map();
 
 function escapeHtmlPengumuman(value) {
     if (value === null || value === undefined) return '';

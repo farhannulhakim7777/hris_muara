@@ -1,4 +1,4 @@
-const statusAbsensiMap = new Map();
+var statusAbsensiMap = new Map();
 
 function escapeHtmlStatusAbsensi(value) {
     if (value === null || value === undefined) return '';

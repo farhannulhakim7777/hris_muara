@@ -12,13 +12,18 @@ $conn = Database::getInstance()->getConnection();
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'POST') {
-    $user_role = $_SESSION['role'] ?? '';
-    if ($user_role !== 'admin') {
+    $user_role = strtolower((string)($_SESSION['role'] ?? ''));
+    $role_id = (int)($_SESSION['role_id'] ?? 0);
+    if ($user_role !== 'admin' && $role_id !== 1) {
         http_response_code(403);
         echo json_encode(['success' => false, 'message' => 'Anda tidak memiliki izin untuk melakukan operasi ini. Hanya admin yang diizinkan.']);
         exit;
     }
     verify_csrf_token();
+} elseif ($method !== 'GET') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Metode request tidak diizinkan.']);
+    exit;
 }
 
 try {
@@ -39,17 +44,45 @@ try {
         $action = $_POST['action'] ?? '';
 
         if ($action === 'initiate') {
-            $karyawan_id = (int)$_POST['karyawan_id'];
-            $tipe = $_POST['tipe'];
-            $tanggal_pengajuan = $_POST['tanggal_pengajuan'];
-            $tanggal_efektif = $_POST['tanggal_efektif'];
-            $alasan = $_POST['alasan'];
+            $karyawan_id = !empty($_POST['karyawan_id']) ? (int)$_POST['karyawan_id'] : 0;
+            $tipe = trim((string)($_POST['tipe'] ?? ''));
+            $tanggal_pengajuan = trim((string)($_POST['tanggal_pengajuan'] ?? ''));
+            $tanggal_efektif = trim((string)($_POST['tanggal_efektif'] ?? ''));
+            $alasan = trim((string)($_POST['alasan'] ?? ''));
+
+            if ($karyawan_id <= 0) {
+                throw new Exception("ID karyawan tidak valid.");
+            }
+            if (!in_array($tipe, ['resign', 'terminate'], true)) {
+                throw new Exception("Tipe offboarding tidak valid.");
+            }
+            $dtPengajuan = DateTime::createFromFormat('Y-m-d', $tanggal_pengajuan);
+            $dtEfektif = DateTime::createFromFormat('Y-m-d', $tanggal_efektif);
+            if (!$dtPengajuan || $dtPengajuan->format('Y-m-d') !== $tanggal_pengajuan ||
+                !$dtEfektif || $dtEfektif->format('Y-m-d') !== $tanggal_efektif) {
+                throw new Exception("Format tanggal pengajuan atau tanggal efektif tidak valid.");
+            }
+            if ($alasan === '') {
+                throw new Exception("Alasan offboarding wajib diisi.");
+            }
+
+            // Pastikan karyawan ada
+            $stmt_kar = $conn->prepare("SELECT id FROM hr_karyawan WHERE id = ?");
+            $stmt_kar->bind_param("i", $karyawan_id);
+            $stmt_kar->execute();
+            $kar_exists = $stmt_kar->get_result()->fetch_assoc();
+            $stmt_kar->close();
+            if (!$kar_exists) {
+                throw new Exception("Karyawan tidak ditemukan.");
+            }
 
             // Cek apakah karyawan sudah dalam proses offboarding
-            $stmt_check = $conn->prepare("SELECT id FROM hr_offboarding WHERE karyawan_id = ?");
+            $stmt_check = $conn->prepare("SELECT id FROM hr_offboarding WHERE karyawan_id = ? AND status = 'proses'");
             $stmt_check->bind_param("i", $karyawan_id);
             $stmt_check->execute();
-            if ($stmt_check->get_result()->num_rows > 0) {
+            $already_in_process = $stmt_check->get_result()->num_rows > 0;
+            $stmt_check->close();
+            if ($already_in_process) {
                 throw new Exception("Karyawan ini sudah dalam proses offboarding.");
             }
 
@@ -57,26 +90,38 @@ try {
             $stmt->bind_param("issss", $karyawan_id, $tipe, $tanggal_pengajuan, $tanggal_efektif, $alasan);
             
             if ($stmt->execute()) {
+                $stmt->close();
                 echo json_encode(['success' => true, 'message' => 'Proses offboarding berhasil dimulai.']);
             } else {
-                throw new Exception("Gagal memulai proses: " . $stmt->error);
+                $err = $stmt->error;
+                $stmt->close();
+                throw new Exception("Gagal memulai proses: " . $err);
             }
         }
         elseif ($action === 'update_checklist') {
-            $id = (int)$_POST['id'];
-            $checklist_data = $_POST['checklist_data']; // JSON string from frontend
+            $id = !empty($_POST['id']) ? (int)$_POST['id'] : 0;
+            $checklist_data = $_POST['checklist_data'] ?? '[]';
+
+            if ($id <= 0) {
+                throw new Exception("ID offboarding tidak valid.");
+            }
 
             $stmt = $conn->prepare("UPDATE hr_offboarding SET checklist_data = ? WHERE id = ?");
             $stmt->bind_param("si", $checklist_data, $id);
             
             if ($stmt->execute()) {
+                $stmt->close();
                 echo json_encode(['success' => true, 'message' => 'Checklist berhasil diperbarui.']);
             } else {
+                $stmt->close();
                 throw new Exception("Gagal memperbarui checklist.");
             }
         }
         elseif ($action === 'finalize') {
-            $id = (int)$_POST['id'];
+            $id = !empty($_POST['id']) ? (int)$_POST['id'] : 0;
+            if ($id <= 0) {
+                throw new Exception("ID offboarding tidak valid.");
+            }
 
             $conn->begin_transaction();
             try {
@@ -84,20 +129,29 @@ try {
                 $stmt_get = $conn->prepare("SELECT karyawan_id FROM hr_offboarding WHERE id = ?");
                 $stmt_get->bind_param("i", $id);
                 $stmt_get->execute();
-                $karyawan_id = $stmt_get->get_result()->fetch_assoc()['karyawan_id'];
+                $row_get = $stmt_get->get_result()->fetch_assoc();
+                $stmt_get->close();
 
-                if (!$karyawan_id) throw new Exception("Data offboarding tidak ditemukan.");
+                $karyawan_id = $row_get ? (int)$row_get['karyawan_id'] : 0;
+                if ($karyawan_id <= 0) throw new Exception("Data offboarding tidak ditemukan.");
 
                 // 2. Update status offboarding
-                $conn->query("UPDATE hr_offboarding SET status = 'selesai' WHERE id = $id");
+                $stmt_off = $conn->prepare("UPDATE hr_offboarding SET status = 'selesai' WHERE id = ?");
+                $stmt_off->bind_param("i", $id);
+                $stmt_off->execute();
+                $stmt_off->close();
 
                 // 3. Update status karyawan
-                $conn->query("UPDATE hr_karyawan SET status = 'nonaktif' WHERE id = $karyawan_id");
+                $stmt_kar = $conn->prepare("UPDATE hr_karyawan SET status = 'nonaktif' WHERE id = ?");
+                $stmt_kar->bind_param("i", $karyawan_id);
+                $stmt_kar->execute();
+                $stmt_kar->close();
 
                 // 4. (Optional) Deactivate user login
                 $stmt_user = $conn->prepare("UPDATE users SET is_active = 0 WHERE id = (SELECT user_id FROM hr_karyawan WHERE id = ?)");
                 $stmt_user->bind_param("i", $karyawan_id);
                 $stmt_user->execute();
+                $stmt_user->close();
 
                 $conn->commit();
                 echo json_encode(['success' => true, 'message' => 'Proses offboarding telah selesai. Status karyawan diubah menjadi nonaktif.']);

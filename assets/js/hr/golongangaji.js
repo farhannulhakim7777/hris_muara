@@ -1,4 +1,4 @@
-const golonganGajiMap = new Map();
+var golonganGajiMap = new Map();
 
 function escapeHtmlGolonganGaji(value) {
     if (value === null || value === undefined) return '';

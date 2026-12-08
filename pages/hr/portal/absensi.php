@@ -29,6 +29,8 @@ if (!$is_spa_request) {
             </div>
         </div>
 
+        <p id="status-attendance-note" class="hidden mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200" aria-live="polite"></p>
+
         <!-- Info Jam -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
             <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-100 dark:border-blue-800">

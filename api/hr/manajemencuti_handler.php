@@ -365,17 +365,32 @@ try {
                     }
                     $stmt->execute();
                     
-                    // Jika status sebelumnya approved, buat ulang absensi baru
+                    // Jika status sebelumnya approved, sinkronkan ke hr_absensi tanpa duplikat
                     if (isset($old_data) && $old_data['status'] === 'approved') {
+                        $stmt_chk = $conn->prepare("SELECT id, status FROM hr_absensi WHERE karyawan_id = ? AND tanggal = ? LIMIT 1");
+                        $stmt_upd_abs = $conn->prepare("UPDATE hr_absensi SET status = 'izin', keterangan = ? WHERE id = ?");
                         $stmt_absensi = $conn->prepare("INSERT INTO hr_absensi (karyawan_id, tanggal, status, keterangan) VALUES (?, ?, 'izin', ?)");
                         $keterangan_absensi = "Cuti Disetujui: " . $keterangan;
                         foreach ($dateRange as $date) {
                             if ($date->format('N') < 6) {
                                 $tanggal_str = $date->format('Y-m-d');
-                                $stmt_absensi->bind_param("iss", $karyawan_id, $tanggal_str, $keterangan_absensi);
-                                $stmt_absensi->execute();
+                                $stmt_chk->bind_param("is", $karyawan_id, $tanggal_str);
+                                $stmt_chk->execute();
+                                $existingAbs = $stmt_chk->get_result()->fetch_assoc();
+                                if ($existingAbs) {
+                                    if (strtolower((string)$existingAbs['status']) === 'alpa') {
+                                        $stmt_upd_abs->bind_param("si", $keterangan_absensi, $existingAbs['id']);
+                                        $stmt_upd_abs->execute();
+                                    }
+                                } else {
+                                    $stmt_absensi->bind_param("iss", $karyawan_id, $tanggal_str, $keterangan_absensi);
+                                    $stmt_absensi->execute();
+                                }
                             }
                         }
+                        $stmt_chk->close();
+                        $stmt_upd_abs->close();
+                        $stmt_absensi->close();
                     }
                     
                     $msg = 'Data cuti berhasil diperbarui.';
@@ -456,8 +471,10 @@ try {
                         $conn->query("UPDATE hr_jatah_cuti SET sisa_jatah = sisa_jatah + {$pengajuan['jumlah_hari']} WHERE karyawan_id = {$pengajuan['karyawan_id']} AND tahun = $tahun_cuti");
                     }
                 }
-                // Jika disetujui, masukkan ke tabel absensi
+                // Jika disetujui, masukkan ke tabel absensi tanpa membuat duplikat
                 elseif ($final_status === 'approved') {
+                    $stmt_chk = $conn->prepare("SELECT id, status FROM hr_absensi WHERE karyawan_id = ? AND tanggal = ? LIMIT 1");
+                    $stmt_upd_abs = $conn->prepare("UPDATE hr_absensi SET status = 'izin', keterangan = ? WHERE id = ?");
                     $stmt_absensi = $conn->prepare("INSERT INTO hr_absensi (karyawan_id, tanggal, status, keterangan) VALUES (?, ?, 'izin', ?)");
                     $start = new DateTime($pengajuan['tanggal_mulai']);
                     $end = new DateTime($pengajuan['tanggal_selesai']);
@@ -469,10 +486,23 @@ try {
                     foreach ($dateRange as $date) {
                         if ($date->format('N') < 6) { // Hanya insert untuk hari kerja
                             $tanggal_str = $date->format('Y-m-d');
-                            $stmt_absensi->bind_param("iss", $pengajuan['karyawan_id'], $tanggal_str, $keterangan_absensi);
-                            $stmt_absensi->execute();
+                            $stmt_chk->bind_param("is", $pengajuan['karyawan_id'], $tanggal_str);
+                            $stmt_chk->execute();
+                            $existingAbs = $stmt_chk->get_result()->fetch_assoc();
+                            if ($existingAbs) {
+                                if (strtolower((string)$existingAbs['status']) === 'alpa') {
+                                    $stmt_upd_abs->bind_param("si", $keterangan_absensi, $existingAbs['id']);
+                                    $stmt_upd_abs->execute();
+                                }
+                            } else {
+                                $stmt_absensi->bind_param("iss", $pengajuan['karyawan_id'], $tanggal_str, $keterangan_absensi);
+                                $stmt_absensi->execute();
+                            }
                         }
                     }
+                    $stmt_chk->close();
+                    $stmt_upd_abs->close();
+                    $stmt_absensi->close();
                 }
 
                 $conn->commit();

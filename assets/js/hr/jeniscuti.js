@@ -1,4 +1,4 @@
-const jenisCutiMap = new Map();
+var jenisCutiMap = new Map();
 
 function escapeHtmlJenisCuti(value) {
     if (value === null || value === undefined) return '';

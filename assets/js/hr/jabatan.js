@@ -1,4 +1,4 @@
-const jabatanMap = new Map();
+var jabatanMap = new Map();
 
 function escapeHtmlJabatan(value) {
     if (value === null || value === undefined) return '';

@@ -13,8 +13,9 @@ $conn = Database::getInstance()->getConnection();
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'POST') {
-    $user_role = $_SESSION['role'] ?? '';
-    if ($user_role !== 'admin') {
+    $user_role = strtolower((string)($_SESSION['role'] ?? ''));
+    $role_id = (int)($_SESSION['role_id'] ?? 0);
+    if ($user_role !== 'admin' && $role_id !== 1) {
         http_response_code(403);
         echo json_encode(['success' => false, 'message' => 'Anda tidak memiliki izin untuk melakukan operasi ini. Hanya admin yang diizinkan.']);
         exit;
@@ -57,10 +58,20 @@ try {
             }
 
             $id = !empty($_POST['id']) ? (int)$_POST['id'] : null;
-            $nama_golongan = trim($_POST['nama_golongan']);
-            $is_active = (int)$_POST['is_active'];
+            $nama_golongan = trim((string)$_POST['nama_golongan']);
+            $is_active = isset($_POST['is_active']) ? (int)$_POST['is_active'] : 1;
 
             if ($id) {
+                $stmt_exist = $conn->prepare("SELECT id FROM hr_absensi_golongan WHERE id = ? LIMIT 1");
+                $stmt_exist->bind_param("i", $id);
+                $stmt_exist->execute();
+                if ($stmt_exist->get_result()->num_rows === 0) {
+                    $stmt_exist->close();
+                    http_response_code(404);
+                    echo json_encode(['success' => false, 'message' => 'Data golongan tidak ditemukan.']);
+                    exit;
+                }
+                $stmt_exist->close();
                 $stmt = $conn->prepare("UPDATE hr_absensi_golongan SET nama_golongan=?, is_active=? WHERE id=?");
                 $stmt->bind_param("sii", $nama_golongan, $is_active, $id);
             } else {
@@ -69,9 +80,12 @@ try {
             }
 
             if ($stmt->execute()) {
+                $stmt->close();
                 echo json_encode(['success' => true, 'message' => 'Data golongan berhasil disimpan.']);
             } else {
-                throw new Exception("Gagal menyimpan data: " . $stmt->error);
+                $err = $stmt->error;
+                $stmt->close();
+                throw new Exception("Gagal menyimpan data: " . $err);
             }
 
         } elseif ($action === 'delete') {
@@ -83,8 +97,9 @@ try {
             $stmt_check->bind_param("i", $id);
             $stmt_check->execute();
             $result_check = $stmt_check->get_result()->fetch_assoc();
+            $stmt_check->close();
 
-            if ($result_check['count'] > 0) {
+            if (($result_check['count'] ?? 0) > 0) {
                 throw new Exception("Golongan tidak dapat dihapus karena sedang digunakan pada data absensi.");
             }
 
@@ -92,9 +107,18 @@ try {
             $stmt->bind_param("i", $id);
             
             if ($stmt->execute()) {
+                $affected = $stmt->affected_rows;
+                $stmt->close();
+                if ($affected === 0) {
+                    http_response_code(404);
+                    echo json_encode(['success' => false, 'message' => 'Data golongan tidak ditemukan.']);
+                    exit;
+                }
                 echo json_encode(['success' => true, 'message' => 'Data golongan berhasil dihapus.']);
             } else {
-                throw new Exception("Gagal menghapus data: " . $stmt->error);
+                $err = $stmt->error;
+                $stmt->close();
+                throw new Exception("Gagal menghapus data: " . $err);
             }
         } else {
             throw new Exception("Aksi tidak valid.");

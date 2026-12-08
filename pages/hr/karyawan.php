@@ -4,46 +4,33 @@ if (!$is_spa_request) {
     require_once PROJECT_ROOT . '/views/header.php';
 }
 
-// Security check (Pastikan permission 'hr_karyawan' sudah ditambahkan ke database jika ingin mengaktifkan ini)
-// check_permission('hr_karyawan', 'view');
+// Security check
+check_permission('hr_karyawan', 'menu');
 ?>
 
-<div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+<div class="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-8 gap-4">
     <div>
         <h1 class="text-2xl font-bold text-slate-800 dark:text-white flex items-center gap-3">
             <i class="bi bi-people-fill text-blue-500"></i> Manajemen Karyawan
         </h1>
-        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Kelola data dan profil karyawan perusahaan</p>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Kelola data, profil, kontrak, dan laporan master data karyawan perusahaan</p>
     </div>
-    <button type="button" class="inline-flex items-center px-5 py-2.5 border border-transparent rounded-xl shadow-lg text-sm font-medium text-white bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 hover:-translate-y-0.5" onclick="openKaryawanModal()">
-        <i class="bi bi-plus-circle mr-2"></i> Tambah Karyawan
-    </button>
+    <div class="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
+        <button type="button" onclick="openMasterReportModal()" class="inline-flex items-center px-4 py-2.5 border border-slate-300 dark:border-slate-600 rounded-xl shadow-sm text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-200">
+            <i class="bi bi-file-earmark-bar-graph text-indigo-500 mr-2"></i> Laporan Data Karyawan
+        </button>
+        <button type="button" id="btn-export-karyawan" onclick="exportKaryawanExcel()" class="inline-flex items-center px-4 py-2.5 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 transition-all duration-200">
+            <i class="bi bi-file-earmark-spreadsheet-fill mr-2"></i>
+            <span id="btn-export-karyawan-label">Export Excel</span>
+        </button>
+        <button type="button" class="inline-flex items-center px-5 py-2.5 border border-transparent rounded-xl shadow-lg text-sm font-medium text-white bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 hover:-translate-y-0.5" onclick="openKaryawanModal()">
+            <i class="bi bi-plus-circle mr-2"></i> Tambah Karyawan
+        </button>
+    </div>
 </div>
 
 <!-- Stats Cards -->
-<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-    <div class="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm">
-        <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
-                <i class="bi bi-person-check text-emerald-600 dark:text-emerald-400"></i>
-            </div>
-            <div>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Aktif</p>
-                <p class="text-lg font-bold text-slate-800 dark:text-white" id="stat-aktif">0</p>
-            </div>
-        </div>
-    </div>
-    <div class="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm">
-        <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-lg bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center">
-                <i class="bi bi-person-x text-rose-600 dark:text-rose-400"></i>
-            </div>
-            <div>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Nonaktif</p>
-                <p class="text-lg font-bold text-slate-800 dark:text-white" id="stat-nonaktif">0</p>
-            </div>
-        </div>
-    </div>
+<div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
     <div class="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm">
         <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
@@ -52,6 +39,17 @@ if (!$is_spa_request) {
             <div>
                 <p class="text-xs text-slate-500 dark:text-slate-400">Total</p>
                 <p class="text-lg font-bold text-slate-800 dark:text-white" id="stat-total">0</p>
+            </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
+                <i class="bi bi-person-check text-emerald-600 dark:text-emerald-400"></i>
+            </div>
+            <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Aktif</p>
+                <p class="text-lg font-bold text-slate-800 dark:text-white" id="stat-aktif">0</p>
             </div>
         </div>
     </div>
@@ -66,31 +64,70 @@ if (!$is_spa_request) {
             </div>
         </div>
     </div>
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
+                <i class="bi bi-file-earmark-text text-indigo-600 dark:text-indigo-400"></i>
+            </div>
+            <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Kontrak</p>
+                <p class="text-lg font-bold text-slate-800 dark:text-white" id="stat-kontrak">0</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-span-2 md:col-span-1 bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center">
+                <i class="bi bi-person-x text-rose-600 dark:text-rose-400"></i>
+            </div>
+            <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Nonaktif</p>
+                <p class="text-lg font-bold text-slate-800 dark:text-white" id="stat-nonaktif">0</p>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- Filter & Search -->
 <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm mb-6">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+        <div class="lg:col-span-2">
             <label for="search-karyawan" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Pencarian</label>
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <i class="bi bi-search text-slate-400"></i>
                 </div>
-                <input type="text" id="search-karyawan" class="block w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:text-white dark:placeholder-slate-400 transition-all duration-200" placeholder="Cari NIP atau Nama...">
+                <input type="text" id="search-karyawan" class="block w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:text-white dark:placeholder-slate-400 transition-all duration-200" placeholder="Cari NIP, Nama, Email, atau No. HP...">
             </div>
         </div>
         <div>
+            <label for="filter-divisi" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Divisi</label>
+            <select id="filter-divisi" class="block w-full pl-4 pr-8 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:text-white transition-all duration-200">
+                <option value="">Semua Divisi</option>
+            </select>
+        </div>
+        <div>
+            <label for="filter-kantor" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Kantor</label>
+            <select id="filter-kantor" class="block w-full pl-4 pr-8 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:text-white transition-all duration-200">
+                <option value="">Semua Kantor</option>
+            </select>
+        </div>
+        <div>
             <label for="filter-status" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Status Karyawan</label>
-            <select id="filter-status" class="block w-full pl-4 pr-10 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:text-white transition-all duration-200">
+            <select id="filter-status" class="block w-full pl-4 pr-8 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:text-white transition-all duration-200">
                 <option value="">Semua Status</option>
                 <option value="aktif">Aktif</option>
+                <option value="probation">Probation</option>
+                <option value="kontrak">Kontrak</option>
                 <option value="nonaktif">Nonaktif</option>
             </select>
         </div>
-        <div class="flex items-end">
-            <button type="button" onclick="loadKaryawan()" class="w-full px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 transition-all duration-200 text-sm font-medium">
-                <i class="bi bi-arrow-clockwise mr-2"></i> Refresh
+        <div class="flex items-end gap-2">
+            <button type="button" onclick="loadKaryawan()" class="flex-1 px-3 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 transition-all duration-200 text-sm font-medium" title="Refresh Data">
+                <i class="bi bi-arrow-clockwise mr-1"></i> Refresh
+            </button>
+            <button type="button" onclick="resetKaryawanFilters()" class="px-3 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 transition-all duration-200 text-sm font-medium" title="Reset Filter">
+                <i class="bi bi-x-circle"></i>
             </button>
         </div>
     </div>
@@ -443,6 +480,219 @@ if (!$is_spa_request) {
             </div>
             <div class="bg-gray-50 dark:bg-gray-700 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
                 <button type="button" onclick="closeModal('salaryHistoryModal')" class="w-full inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-gray-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Laporan Data Karyawan (Master Employee Report) -->
+<div id="masterReportModal" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="master-report-title" role="dialog" aria-modal="true">
+    <div class="flex items-center justify-center min-h-screen p-4 text-center sm:block">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" aria-hidden="true" onclick="closeModal('masterReportModal')"></div>
+        <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+        <div class="inline-block align-bottom bg-white dark:bg-slate-800 rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-6 sm:align-middle sm:max-w-7xl w-full border border-slate-200 dark:border-slate-700">
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 bg-slate-50 dark:bg-slate-900/60">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2" id="master-report-title">
+                        <i class="bi bi-file-earmark-bar-graph-fill text-indigo-500"></i> Laporan Data Karyawan (Master Employee Report)
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" id="master-report-subtitle">Memuat ringkasan data master karyawan...</p>
+                </div>
+                <div class="flex items-center gap-2 self-end md:self-auto">
+                    <button type="button" id="btn-export-karyawan-modal" onclick="exportKaryawanExcelFromReport()" class="inline-flex items-center px-4 py-2 rounded-xl text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-colors">
+                        <i class="bi bi-file-earmark-spreadsheet-fill mr-2"></i>
+                        <span id="btn-export-karyawan-modal-label">Export Excel (.xlsx)</span>
+                    </button>
+                    <button type="button" onclick="closeModal('masterReportModal')" class="p-2 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filter Bar inside Report Modal -->
+            <div class="px-6 py-3.5 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                    <div>
+                        <label for="report-filter-search" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Pencarian</label>
+                        <input type="text" id="report-filter-search" class="block w-full px-3 py-1.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg dark:text-white" placeholder="NIP / Nama / Email...">
+                    </div>
+                    <div>
+                        <label for="report-filter-divisi" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Divisi</label>
+                        <select id="report-filter-divisi" class="block w-full px-3 py-1.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg dark:text-white">
+                            <option value="">Semua Divisi</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="report-filter-jabatan" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Jabatan</label>
+                        <select id="report-filter-jabatan" class="block w-full px-3 py-1.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg dark:text-white">
+                            <option value="">Semua Jabatan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="report-filter-kantor" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Kantor</label>
+                        <select id="report-filter-kantor" class="block w-full px-3 py-1.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg dark:text-white">
+                            <option value="">Semua Kantor</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="report-filter-status" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Status</label>
+                        <select id="report-filter-status" class="block w-full px-3 py-1.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg dark:text-white">
+                            <option value="">Semua Status</option>
+                            <option value="aktif">Aktif</option>
+                            <option value="probation">Probation</option>
+                            <option value="kontrak">Kontrak</option>
+                            <option value="nonaktif">Nonaktif</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end gap-2">
+                        <button type="button" onclick="loadMasterReport()" class="flex-1 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition-colors">
+                            <i class="bi bi-funnel mr-1"></i> Terapkan
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Body -->
+            <div class="p-6 max-h-[70vh] overflow-y-auto space-y-5">
+                <!-- Summary KPI Cards -->
+                <div class="grid grid-cols-2 md:grid-cols-5 gap-3" id="master-report-kpis">
+                    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Total Karyawan</p>
+                        <p class="text-xl font-bold text-slate-800 dark:text-white mt-0.5" id="rep-kpi-total">0</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/50">
+                        <p class="text-xs text-emerald-700 dark:text-emerald-300">Aktif / Probation / Kontrak</p>
+                        <p class="text-sm font-bold text-emerald-800 dark:text-emerald-200 mt-1" id="rep-kpi-status-mix">0 / 0 / 0</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800/50">
+                        <p class="text-xs text-rose-700 dark:text-rose-300">Nonaktif / Kontrak &le;30 Hr</p>
+                        <p class="text-sm font-bold text-rose-800 dark:text-rose-200 mt-1" id="rep-kpi-nonaktif-kontrak">0 / 0</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/50">
+                        <p class="text-xs text-blue-700 dark:text-blue-300">BPJS Kes / BPJS TK</p>
+                        <p class="text-sm font-bold text-blue-800 dark:text-blue-200 mt-1" id="rep-kpi-bpjs">0 / 0</p>
+                    </div>
+                    <div class="col-span-2 md:col-span-1 p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800/50">
+                        <p class="text-xs text-indigo-700 dark:text-indigo-300">Estimasi Payroll / Bln</p>
+                        <p class="text-base font-bold text-indigo-800 dark:text-indigo-200 mt-1" id="rep-kpi-payroll">Rp 0</p>
+                    </div>
+                </div>
+
+                <!-- Tabs -->
+                <div class="border-b border-slate-200 dark:border-slate-700 flex gap-4">
+                    <button type="button" id="rep-tab-detail-btn" onclick="switchMasterReportTab('detail')" class="pb-2.5 px-1 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 dark:text-indigo-400">
+                        <i class="bi bi-table mr-1.5"></i> Data Master Lengkap
+                    </button>
+                    <button type="button" id="rep-tab-summary-btn" onclick="switchMasterReportTab('summary')" class="pb-2.5 px-1 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
+                        <i class="bi bi-pie-chart mr-1.5"></i> Ringkasan Divisi, Kantor &amp; Jabatan
+                    </button>
+                </div>
+
+                <!-- Tab 1: Detail Table -->
+                <div id="rep-tab-detail" class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl">
+                    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-xs">
+                        <thead class="bg-slate-50 dark:bg-slate-900/70">
+                            <tr>
+                                <th class="px-3 py-2.5 text-center font-semibold text-slate-500 dark:text-slate-400 uppercase">No</th>
+                                <th class="px-3 py-2.5 text-left font-semibold text-slate-500 dark:text-slate-400 uppercase">NIP</th>
+                                <th class="px-3 py-2.5 text-left font-semibold text-slate-500 dark:text-slate-400 uppercase">Nama Lengkap</th>
+                                <th class="px-3 py-2.5 text-center font-semibold text-slate-500 dark:text-slate-400 uppercase">Status</th>
+                                <th class="px-3 py-2.5 text-left font-semibold text-slate-500 dark:text-slate-400 uppercase">Divisi</th>
+                                <th class="px-3 py-2.5 text-left font-semibold text-slate-500 dark:text-slate-400 uppercase">Jabatan</th>
+                                <th class="px-3 py-2.5 text-left font-semibold text-slate-500 dark:text-slate-400 uppercase">Kantor</th>
+                                <th class="px-3 py-2.5 text-left font-semibold text-slate-500 dark:text-slate-400 uppercase">Golongan</th>
+                                <th class="px-3 py-2.5 text-left font-semibold text-slate-500 dark:text-slate-400 uppercase">Atasan</th>
+                                <th class="px-3 py-2.5 text-center font-semibold text-slate-500 dark:text-slate-400 uppercase">Tgl Masuk</th>
+                                <th class="px-3 py-2.5 text-center font-semibold text-slate-500 dark:text-slate-400 uppercase">Masa Kerja</th>
+                                <th class="px-3 py-2.5 text-center font-semibold text-slate-500 dark:text-slate-400 uppercase">Kontrak</th>
+                                <th class="px-3 py-2.5 text-left font-semibold text-slate-500 dark:text-slate-400 uppercase">Kontak</th>
+                                <th class="px-3 py-2.5 text-center font-semibold text-slate-500 dark:text-slate-400 uppercase">PTKP / NPWP</th>
+                                <th class="px-3 py-2.5 text-center font-semibold text-slate-500 dark:text-slate-400 uppercase">BPJS</th>
+                                <th class="px-3 py-2.5 text-right font-semibold text-slate-500 dark:text-slate-400 uppercase">Estimasi Gaji</th>
+                            </tr>
+                        </thead>
+                        <tbody id="master-report-table-body" class="bg-white dark:bg-slate-800 divide-y divide-slate-200 dark:divide-slate-700">
+                            <tr>
+                                <td colspan="16" class="px-4 py-8 text-center text-slate-500 dark:text-slate-400">Memuat data laporan...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Tab 2: Summary Breakdowns -->
+                <div id="rep-tab-summary" class="hidden space-y-5">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        <div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+                            <div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-700 font-semibold text-sm text-slate-700 dark:text-slate-200">
+                                Rekapitulasi per Divisi
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-xs">
+                                    <thead class="bg-slate-50/50 dark:bg-slate-900/40">
+                                        <tr>
+                                            <th class="px-3 py-2 text-left text-slate-500 dark:text-slate-400">Divisi</th>
+                                            <th class="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Total</th>
+                                            <th class="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Aktif</th>
+                                            <th class="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Prob/Ktr</th>
+                                            <th class="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Estimasi Payroll</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="rep-breakdown-divisi" class="divide-y divide-slate-200 dark:divide-slate-700"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+                            <div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-700 font-semibold text-sm text-slate-700 dark:text-slate-200">
+                                Rekapitulasi per Kantor
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-xs">
+                                    <thead class="bg-slate-50/50 dark:bg-slate-900/40">
+                                        <tr>
+                                            <th class="px-3 py-2 text-left text-slate-500 dark:text-slate-400">Kantor</th>
+                                            <th class="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Total</th>
+                                            <th class="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Aktif</th>
+                                            <th class="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Nonaktif</th>
+                                            <th class="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Estimasi Payroll</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="rep-breakdown-kantor" class="divide-y divide-slate-200 dark:divide-slate-700"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+                        <div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-700 font-semibold text-sm text-slate-700 dark:text-slate-200">
+                            Rekapitulasi per Jabatan
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-xs">
+                                <thead class="bg-slate-50/50 dark:bg-slate-900/40">
+                                    <tr>
+                                        <th class="px-3 py-2 text-left text-slate-500 dark:text-slate-400">Jabatan</th>
+                                        <th class="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Jumlah Karyawan</th>
+                                        <th class="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Tunjangan Jabatan</th>
+                                        <th class="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Total Estimasi Payroll</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rep-breakdown-jabatan" class="divide-y divide-slate-200 dark:divide-slate-700"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="bg-slate-50 dark:bg-slate-900/50 px-6 py-3.5 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-3">
+                <span class="text-xs text-slate-500 dark:text-slate-400">
+                    * Estimasi Gaji = Gaji Pokok Golongan + Tunjangan Jabatan. Sheet ke-2 di Excel memuat Ringkasan Statistik otomatis.
+                </span>
+                <button type="button" onclick="closeModal('masterReportModal')" class="w-full sm:w-auto inline-flex justify-center rounded-xl border border-slate-300 dark:border-slate-600 shadow-sm px-4 py-2 bg-white dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                    Tutup
+                </button>
             </div>
         </div>
     </div>

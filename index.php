@@ -230,6 +230,7 @@ $router->post('/api/my-profile/change-password', 'api/my_profile_handler.php', [
 // API HR & Payroll
 $router->get('/api/hr/karyawan', 'api/hr/karyawan_handler.php', ['auth']);
 $router->post('/api/hr/karyawan', 'api/hr/karyawan_handler.php', ['auth']);
+$router->get('/api/hr/karyawan-export', 'api/hr/karyawan_export_handler.php', ['auth']);
 $router->get('/api/hr/jabatan', 'api/hr/jabatan_handler.php', ['auth']);
 $router->post('/api/hr/jabatan', 'api/hr/jabatan_handler.php', ['auth']);
 $router->get('/api/hr/golongan-absensi', 'api/hr/golonganabsensi_handler.php', ['auth']);
@@ -253,6 +254,7 @@ $router->post('/api/hr/divisi', 'api/hr/divisi_handler.php', ['auth']);
 $router->get('/api/hr/master-dashboard', 'api/hr/master_dashboard_handler.php', ['auth']);
 $router->get('/api/hr/absensi', 'api/hr/absensi_handler.php', ['auth']);
 $router->post('/api/hr/absensi', 'api/hr/absensi_handler.php', ['auth']);
+$router->get('/api/hr/absensi-export', 'api/hr/absensi_export_handler.php', ['auth']);
 $router->get('/api/hr/penggajian', 'api/hr/penggajian_handler.php', ['auth']);
 $router->post('/api/hr/penggajian', 'api/hr/penggajian_handler.php', ['auth']);
 $router->get('/api/hr/payroll-dashboard', 'api/hr/payroll_dashboard_handler.php', ['auth']);

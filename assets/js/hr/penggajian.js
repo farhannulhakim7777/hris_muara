@@ -1,4 +1,4 @@
-const penggajianMap = new Map();
+var penggajianMap = new Map();
 
 function initPenggajianPage() {
     if (document.getElementById('penggajian-table-body')) {

@@ -1,7 +1,15 @@
-let kpiChartInstance = null;
-let kpiComparisonChartInstance = null;
+var kpiChartInstance = null;
+var kpiComparisonChartInstance = null;
 
 async function initHrDashboardPage() {
+    if (kpiChartInstance) {
+        try { kpiChartInstance.destroy(); } catch (e) {}
+        kpiChartInstance = null;
+    }
+    if (kpiComparisonChartInstance) {
+        try { kpiComparisonChartInstance.destroy(); } catch (e) {}
+        kpiComparisonChartInstance = null;
+    }
     await loadBottomPerformer();
     await loadTopPerformer();
     await loadExpiringContractsWidget();

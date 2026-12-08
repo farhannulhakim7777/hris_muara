@@ -57,13 +57,48 @@ try {
 
         // --- today_status (tidak butuh kantor) ---
         if ($action === 'today_status') {
-            $today = date('Y-m-d');
-            $stmt  = $conn->prepare('SELECT * FROM hr_absensi WHERE karyawan_id = ? AND tanggal = ?');
-            $stmt->bind_param('is', $karyawan_id, $today);
+            $nowDateTime = new DateTimeImmutable('now');
+            $today = $nowDateTime->format('Y-m-d');
+            $yesterday = $nowDateTime->modify('-1 day')->format('Y-m-d');
+            $stmt = $conn->prepare(
+                "SELECT * FROM hr_absensi
+                 WHERE karyawan_id = ? AND (
+                     tanggal = ?
+                     OR (tanggal = ? AND jam_masuk IS NOT NULL AND jam_keluar IS NOT NULL AND jam_keluar < jam_masuk)
+                     OR (jam_masuk IS NOT NULL AND jam_keluar IS NULL)
+                 )
+                 ORDER BY
+                     CASE WHEN jam_masuk IS NOT NULL AND jam_keluar IS NULL THEN 0
+                          WHEN tanggal = ? THEN 1 ELSE 2 END,
+                     tanggal DESC, id DESC
+                 LIMIT 1"
+            );
+            $stmt->bind_param('isss', $karyawan_id, $today, $yesterday, $today);
             $stmt->execute();
             $data = $stmt->get_result()->fetch_assoc();
+
+            $canClockOut = false;
+            $checkoutAvailableAt = null;
+            $checkoutAvailableLabel = null;
+            if ($data && !empty($data['jam_masuk']) && empty($data['jam_keluar'])) {
+                $checkInAt = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $data['tanggal'] . ' ' . $data['jam_masuk']);
+                if ($checkInAt !== false) {
+                    $availableAt = $checkInAt->modify('+4 hours');
+                    $canClockOut = $nowDateTime >= $availableAt;
+                    $checkoutAvailableAt = $availableAt->format('Y-m-d H:i:s');
+                    $checkoutAvailableLabel = $availableAt->format('d-m-Y H:i');
+                }
+            }
+
             http_response_code(200);
-            echo json_encode(['success' => true, 'data' => $data]);
+            echo json_encode([
+                'success' => true,
+                'data' => $data ?: null,
+                'can_clock_out' => $canClockOut,
+                'checkout_available_at' => $checkoutAvailableAt,
+                'checkout_available_label' => $checkoutAvailableLabel,
+                'server_now' => $nowDateTime->format('Y-m-d H:i:s'),
+            ]);
             return;
         }
 
@@ -150,8 +185,9 @@ try {
             return;
         }
 
-        $today        = date('Y-m-d');
-        $now          = date('H:i:s');
+        $nowDateTime  = new DateTimeImmutable('now');
+        $today        = $nowDateTime->format('Y-m-d');
+        $now          = $nowDateTime->format('H:i:s');
         $foto_base64  = $_POST['foto'] ?? '';
         $qr_content   = $_POST['qr_content'] ?? '';
         $jenis_absensi = 'manual';
@@ -312,32 +348,92 @@ try {
         // --- Mulai transaksi ---
         $conn->begin_transaction();
 
-        // --- Cek duplikat (FOR UPDATE) ---
+        // Kunci baris karyawan untuk mencegah dua request paralel membuat absensi ganda.
+        $employeeLock = $conn->prepare('SELECT id FROM hr_karyawan WHERE id = ? FOR UPDATE');
+        $employeeLock->bind_param('i', $karyawan_id);
+        $employeeLock->execute();
+        if (!$employeeLock->get_result()->fetch_assoc()) {
+            $conn->rollback();
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Data karyawan tidak ditemukan.']);
+            return;
+        }
+
+        // Ambil ulang waktu sesudah memperoleh lock agar batas 4 jam dan tanggal shift konsisten.
+        $nowDateTime = new DateTimeImmutable('now');
+        $today = $nowDateTime->format('Y-m-d');
+        $now = $nowDateTime->format('H:i:s');
+        $yesterday = $nowDateTime->modify('-1 day')->format('Y-m-d');
+
+        // --- Validasi sesi absensi (FOR UPDATE) ---
         if ($action === 'clock_in') {
-            $check = $conn->prepare('SELECT id FROM hr_absensi WHERE karyawan_id = ? AND tanggal = ? FOR UPDATE');
-            $check->bind_param('is', $karyawan_id, $today);
+            // Sesi masuk yang belum ditutup tetap mengikat karyawan, termasuk lintas tengah malam.
+            $check = $conn->prepare(
+                'SELECT id, tanggal FROM hr_absensi
+                 WHERE karyawan_id = ? AND jam_masuk IS NOT NULL AND jam_keluar IS NULL
+                 ORDER BY tanggal DESC, id DESC LIMIT 1 FOR UPDATE'
+            );
+            $check->bind_param('i', $karyawan_id);
             $check->execute();
-            if ($check->get_result()->num_rows > 0) {
+            $openAttendance = $check->get_result()->fetch_assoc();
+            if ($openAttendance) {
                 $conn->rollback();
                 http_response_code(409);
-                echo json_encode(['success' => false, 'message' => 'Anda sudah melakukan absen masuk hari ini.']);
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Masih ada absensi masuk tanggal ' . date('d-m-Y', strtotime($openAttendance['tanggal'])) . ' yang belum ditutup. Selesaikan absen pulang atau hubungi admin untuk koreksi.',
+                ]);
+                return;
+            }
+
+            // Larang sesi baru pada hari yang sudah memiliki absensi, termasuk penutupan shift lintas tanggal.
+            $checkDay = $conn->prepare(
+                'SELECT id FROM hr_absensi
+                 WHERE karyawan_id = ? AND (
+                     tanggal = ?
+                     OR (tanggal = ? AND jam_masuk IS NOT NULL AND jam_keluar IS NOT NULL AND jam_keluar < jam_masuk)
+                 )
+                 ORDER BY tanggal DESC, id DESC LIMIT 1 FOR UPDATE'
+            );
+            $checkDay->bind_param('iss', $karyawan_id, $today, $yesterday);
+            $checkDay->execute();
+            if ($checkDay->get_result()->num_rows > 0) {
+                $conn->rollback();
+                http_response_code(409);
+                echo json_encode(['success' => false, 'message' => 'Absensi untuk hari ini sudah tercatat. Anda tidak dapat memulai sesi kedua pada hari yang sama.']);
                 return;
             }
         } else {
-            $check = $conn->prepare('SELECT id, jam_keluar FROM hr_absensi WHERE karyawan_id = ? AND tanggal = ? FOR UPDATE');
-            $check->bind_param('is', $karyawan_id, $today);
+            $check = $conn->prepare(
+                'SELECT id, tanggal, jam_masuk, jam_keluar FROM hr_absensi
+                 WHERE karyawan_id = ? AND jam_masuk IS NOT NULL AND jam_keluar IS NULL
+                 ORDER BY tanggal DESC, id DESC LIMIT 1 FOR UPDATE'
+            );
+            $check->bind_param('i', $karyawan_id);
             $check->execute();
             $row = $check->get_result()->fetch_assoc();
             if (!$row) {
                 $conn->rollback();
-                http_response_code(400);
-                echo json_encode(['success' => false, 'message' => 'Anda belum melakukan absen masuk hari ini.']);
+                http_response_code(409);
+                echo json_encode(['success' => false, 'message' => 'Tidak ada sesi absen masuk yang masih terbuka untuk diselesaikan.']);
                 return;
             }
-            if (!empty($row['jam_keluar'])) {
+
+            $checkInAt = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $row['tanggal'] . ' ' . $row['jam_masuk']);
+            if ($checkInAt === false) {
                 $conn->rollback();
                 http_response_code(409);
-                echo json_encode(['success' => false, 'message' => 'Anda sudah melakukan absen pulang hari ini.']);
+                echo json_encode(['success' => false, 'message' => 'Waktu absen masuk tidak valid. Hubungi admin untuk koreksi data.']);
+                return;
+            }
+            $checkoutAvailableAt = $checkInAt->modify('+4 hours');
+            if ($nowDateTime < $checkoutAvailableAt) {
+                $conn->rollback();
+                http_response_code(423);
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Absen pulang baru bisa dilakukan setelah 4 jam dari absen masuk, mulai ' . $checkoutAvailableAt->format('d-m-Y H:i') . '.',
+                ]);
                 return;
             }
         }

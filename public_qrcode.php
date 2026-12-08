@@ -13,14 +13,18 @@ $layout = $_GET['layout'] ?? 'modern'; // modern, minimalist, corporate
 
 // --- Mode: Check Status (Polling untuk Auto Reload) ---
 if ($mode === 'check_status') {
-    ob_clean(); // Bersihkan buffer output
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
     header('Content-Type: application/json');
     
     // Ambil waktu update terakhir dari data kantor
+    $kantor_id_int = (int)$kantor_id;
     $stmt = $conn->prepare("SELECT updated_at FROM hr_kantor WHERE id = ?");
-    $stmt->bind_param("i", $kantor_id);
+    $stmt->bind_param("i", $kantor_id_int);
     $stmt->execute();
     $res = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
     
     echo json_encode(['updated_at' => $res['updated_at'] ?? '']);
     exit;
@@ -46,8 +50,11 @@ $margin = 2; // Adjust margin size as needed.
 if ($mode === 'raw') {
     // Output image directly
     error_reporting(0); // Matikan error reporting agar warning tidak merusak stream gambar PNG
-    ob_clean(); // Clear any previous output
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
     header('Content-Type: image/png');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     QRcode::png($qrContent, false, $ecc, $size, $margin);
     exit;
 }
@@ -256,15 +263,14 @@ $logo_url = $logo_path ? base_url($logo_path) : null;
     // 1. Refresh Gambar QR Code (Anti-Replay Attack)
     setInterval(function() {
         var img = document.getElementById('qr-image');
-        var src = img.src;
-        // Tambahkan timestamp untuk mencegah caching browser dan memaksa generate baru
-        if (src.indexOf('&t=') > -1) src = src.split('&t=')[0];
-        img.src = src + '&t=' + new Date().getTime();
+        if (!img) return;
+        var cleanSrc = img.src.split('?')[0].split('&')[0];
+        img.src = cleanSrc + '?t=' + Date.now();
     }, 30000); // Refresh setiap 30 detik
 
     // 2. Auto Reload Halaman jika Konfigurasi Kantor Berubah
-    const currentUpdatedAt = "<?= $current_updated_at ?>";
-    const checkUrl = "<?= base_url('public_qrcode.php') ?>?mode=check_status&kantor_id=<?= $kantor_id ?>";
+    const currentUpdatedAt = "<?= htmlspecialchars($current_updated_at, ENT_QUOTES, 'UTF-8') ?>";
+    const checkUrl = "<?= base_url('public_qrcode.php') ?>?mode=check_status&kantor_id=<?= (int)$kantor_id ?>";
 
     setInterval(() => {
         fetch(checkUrl)

@@ -1,4 +1,4 @@
-const divisiMap = new Map();
+var divisiMap = new Map();
 
 function escapeHtmlDivisi(value) {
     if (value === null || value === undefined) return '';

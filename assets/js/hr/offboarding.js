@@ -1,4 +1,4 @@
-const offboardingMap = new Map();
+var offboardingMap = new Map();
 
 function escapeHtmlOffboarding(value) {
     if (value === null || value === undefined) return '';
@@ -21,7 +21,7 @@ async function parseOffboardingResponse(response) {
     return result;
 }
 
-const defaultChecklist = [
+var defaultChecklist = [
     { key: 'exit_interview', label: 'Exit Interview', done: false },
     { key: 'asset_return', label: 'Pengembalian Aset (Laptop, HP)', done: false },
     { key: 'access_card_return', label: 'Pengembalian Kartu Akses', done: false },

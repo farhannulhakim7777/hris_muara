@@ -1,13 +1,13 @@
-let currentAction = '';
-let html5QrCode = null;
-let stream = null;
-let geoWatchId = null;
-let officeInfo = null;
-let currentGps = null; // { latitude, longitude, accuracy }
-let activeTab = 'camera';
-let isSubmitting = false;
-let gpsWarningShown = false;
-let absenDone = false; // true setelah absen sukses/409: kunci tetap aktif sampai modal ditutup
+var currentAction = '';
+var html5QrCode = null;
+var stream = null;
+var geoWatchId = null;
+var officeInfo = null;
+var currentGps = null; // { latitude, longitude, accuracy }
+var activeTab = 'camera';
+var isSubmitting = false;
+var gpsWarningShown = false;
+var absenDone = false; // true setelah absen sukses/409: kunci tetap aktif sampai modal ditutup
 
 function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -20,6 +20,17 @@ function escapeHtml(str) {
 }
 
 function initPortalAbsensiPage() {
+    currentAction = '';
+    officeInfo = null;
+    currentGps = null;
+    activeTab = 'camera';
+    isSubmitting = false;
+    gpsWarningShown = false;
+    absenDone = false;
+    stopGpsWatch();
+    stopCamera();
+    stopQrScanner();
+
     const dateDisplay = document.getElementById('current-date-display');
     if (dateDisplay) {
         const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
@@ -28,6 +39,18 @@ function initPortalAbsensiPage() {
 
     loadTodayStatus();
     loadHistory();
+
+    if (window.__portalAbsensiStatusPoll) {
+        clearInterval(window.__portalAbsensiStatusPoll);
+    }
+    window.__portalAbsensiStatusPoll = setInterval(() => {
+        if (!document.getElementById('btn-clock-in')) {
+            clearInterval(window.__portalAbsensiStatusPoll);
+            window.__portalAbsensiStatusPoll = null;
+            return;
+        }
+        loadTodayStatus();
+    }, 30000);
 
     // Event Listeners
     document.getElementById('btn-clock-in')?.addEventListener('click', () => openAbsenModal('clock_in'));
@@ -228,27 +251,55 @@ async function loadTodayStatus() {
         const btnIn = document.getElementById('btn-clock-in');
         const btnOut = document.getElementById('btn-clock-out');
         const statusCompleted = document.getElementById('status-completed');
+        const statusNote = document.getElementById('status-attendance-note');
         const dispMasuk = document.getElementById('display-jam-masuk');
         const dispKeluar = document.getElementById('display-jam-keluar');
 
+        btnIn?.classList.add('hidden');
+        btnOut?.classList.add('hidden');
+        statusCompleted?.classList.add('hidden');
+        if (statusNote) {
+            statusNote.classList.add('hidden');
+            statusNote.textContent = '';
+        }
+
         if (result.success && result.data) {
             const data = result.data;
-            dispMasuk.textContent = data.jam_masuk ? data.jam_masuk.substring(0, 5) : '--:--';
-            dispKeluar.textContent = data.jam_keluar ? data.jam_keluar.substring(0, 5) : '--:--';
+            if (dispMasuk) dispMasuk.textContent = data.jam_masuk ? data.jam_masuk.substring(0, 5) : '--:--';
+            if (dispKeluar) dispKeluar.textContent = data.jam_keluar ? data.jam_keluar.substring(0, 5) : '--:--';
 
             if (data.jam_masuk && !data.jam_keluar) {
-                btnIn.classList.add('hidden');
-                btnOut.classList.remove('hidden');
-                statusCompleted.classList.add('hidden');
+                const attendanceDate = data.tanggal ? ` tanggal ${data.tanggal}` : '';
+                if (result.can_clock_out) {
+                    btnOut?.classList.remove('hidden');
+                    if (statusNote) {
+                        statusNote.textContent = `Anda sudah absen masuk${attendanceDate} pukul ${data.jam_masuk.substring(0, 5)}. Absen pulang sudah tersedia.`;
+                        statusNote.classList.remove('hidden');
+                    }
+                } else if (statusNote) {
+                    const availableLabel = result.checkout_available_label || '4 jam setelah absen masuk';
+                    statusNote.textContent = `Anda sudah absen masuk${attendanceDate} pukul ${data.jam_masuk.substring(0, 5)}. Absen pulang tersedia mulai ${availableLabel}.`;
+                    statusNote.classList.remove('hidden');
+                }
             } else if (data.jam_masuk && data.jam_keluar) {
-                btnIn.classList.add('hidden');
-                btnOut.classList.add('hidden');
-                statusCompleted.classList.remove('hidden');
+                statusCompleted?.classList.remove('hidden');
+                if (statusCompleted) statusCompleted.innerHTML = '<i class="bi bi-check-circle-fill text-green-500"></i> Sesi absensi selesai';
+                if (statusNote && data.tanggal) {
+                    statusNote.textContent = `Absensi tanggal ${data.tanggal} sudah lengkap.`;
+                    statusNote.classList.remove('hidden');
+                }
+            } else {
+                statusCompleted?.classList.remove('hidden');
+                if (statusCompleted) statusCompleted.innerHTML = '<i class="bi bi-info-circle-fill text-blue-500"></i> Catatan absensi sudah ada';
+                if (statusNote) {
+                    statusNote.textContent = 'Catatan absensi hari ini sudah tercatat. Hubungi admin jika perlu koreksi.';
+                    statusNote.classList.remove('hidden');
+                }
             }
         } else {
-            btnIn.classList.remove('hidden');
-            btnOut.classList.add('hidden');
-            statusCompleted.classList.add('hidden');
+            if (dispMasuk) dispMasuk.textContent = '--:--';
+            if (dispKeluar) dispKeluar.textContent = '--:--';
+            btnIn?.classList.remove('hidden');
         }
     } catch (error) {
         console.error('Error loading status:', error);
@@ -274,7 +325,7 @@ async function loadHistory() {
             if (mobileList) mobileList.innerHTML = '';
 
             result.data.forEach(row => {
-                const badgeClass = row.badge_class || 'bg-gray-100 text-gray-800';
+                const badgeClass = escapeHtml(row.badge_class || 'bg-gray-100 text-gray-800');
 
                 let jenisBadge = '<span class="text-xs text-gray-400">-</span>';
                 if (row.jenis_absensi === 'qrcode') {
@@ -285,21 +336,28 @@ async function loadHistory() {
 
                 let photoBtn = '-';
                 if (row.foto_masuk) {
-                    photoBtn = `<button onclick="viewPhoto('${basePath}/${row.foto_masuk}', 'Foto Masuk')" class="text-blue-600 hover:text-blue-800 dark:text-blue-400"><i class="bi bi-image"></i> Lihat</button>`;
+                    const cleanFoto = String(row.foto_masuk).replace(/^\/+/, '');
+                    const safeUrl = escapeHtml(`${basePath}/${cleanFoto}`);
+                    photoBtn = `<button type="button" onclick="viewPhoto('${safeUrl}', 'Foto Masuk')" class="text-blue-600 hover:text-blue-800 dark:text-blue-400"><i class="bi bi-image"></i> Lihat</button>`;
                 }
+
+                const safeStatus = escapeHtml(row.status || '-');
+                const safeKet = escapeHtml(row.keterangan || '-');
+                const safeJamMasuk = escapeHtml(row.jam_masuk ? row.jam_masuk.substring(0, 5) : '-');
+                const safeJamKeluar = escapeHtml(row.jam_keluar ? row.jam_keluar.substring(0, 5) : '-');
 
                 if (tbody) {
                     const tr = `
                         <tr class="hover:bg-gray-50 dark:hover:bg-gray-700">
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${new Date(row.tanggal).toLocaleDateString('id-ID')}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-center text-gray-500 dark:text-gray-400">${row.jam_masuk ? row.jam_masuk.substring(0, 5) : '-'}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-center text-gray-500 dark:text-gray-400">${row.jam_keluar ? row.jam_keluar.substring(0, 5) : '-'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-center text-gray-500 dark:text-gray-400">${safeJamMasuk}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-center text-gray-500 dark:text-gray-400">${safeJamKeluar}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-center">
-                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${badgeClass}">${row.status}</span>
+                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${badgeClass}">${safeStatus}</span>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-center">${jenisBadge}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-center text-sm">${photoBtn}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">${row.keterangan || '-'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">${safeKet}</td>
                         </tr>
                     `;
                     tbody.insertAdjacentHTML('beforeend', tr);
@@ -311,19 +369,19 @@ async function loadHistory() {
                             <div class="flex justify-between items-start mb-3">
                                 <div>
                                     <div class="text-sm font-bold text-gray-900 dark:text-white">${new Date(row.tanggal).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
-                                    <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">${row.keterangan || '-'}</div>
+                                    <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">${safeKet}</div>
                                 </div>
-                                <span class="px-2 py-1 text-xs font-semibold rounded-full ${badgeClass}">${row.status}</span>
+                                <span class="px-2 py-1 text-xs font-semibold rounded-full ${badgeClass}">${safeStatus}</span>
                             </div>
 
                             <div class="grid grid-cols-2 gap-3 mb-3">
                                 <div class="bg-gray-50 dark:bg-gray-700/50 p-2 rounded border border-gray-100 dark:border-gray-600 text-center">
                                     <div class="text-[10px] text-gray-500 uppercase tracking-wider">Masuk</div>
-                                    <div class="font-mono font-bold text-green-600 dark:text-green-400 text-lg">${row.jam_masuk ? row.jam_masuk.substring(0, 5) : '--:--'}</div>
+                                    <div class="font-mono font-bold text-green-600 dark:text-green-400 text-lg">${row.jam_masuk ? escapeHtml(row.jam_masuk.substring(0, 5)) : '--:--'}</div>
                                 </div>
                                 <div class="bg-gray-50 dark:bg-gray-700/50 p-2 rounded border border-gray-100 dark:border-gray-600 text-center">
                                     <div class="text-[10px] text-gray-500 uppercase tracking-wider">Pulang</div>
-                                    <div class="font-mono font-bold text-red-600 dark:text-red-400 text-lg">${row.jam_keluar ? row.jam_keluar.substring(0, 5) : '--:--'}</div>
+                                    <div class="font-mono font-bold text-red-600 dark:text-red-400 text-lg">${row.jam_keluar ? escapeHtml(row.jam_keluar.substring(0, 5)) : '--:--'}</div>
                                 </div>
                             </div>
 
@@ -589,6 +647,15 @@ async function submitAbsensi(fotoBase64 = null, qrContent = null, lockedGps = nu
                 closeAbsenModal();
                 loadTodayStatus();
                 loadHistory();
+            });
+            return;
+        }
+
+        if (response.status === 423) {
+            Swal.fire({
+                icon: 'info',
+                title: 'Belum Bisa Absen Pulang',
+                text: result.message || 'Absen pulang dapat dilakukan setelah 4 jam dari absen masuk.'
             });
             return;
         }

@@ -45,8 +45,8 @@ try {
         $action = $_POST['action'] ?? '';
 
         if ($action === 'preview_generate' || $action === 'generate') {
-            $bulan = $_POST['bulan'];
-            $tahun = $_POST['tahun'];
+            $bulan = (int)($_POST['bulan'] ?? date('n'));
+            $tahun = (int)($_POST['tahun'] ?? date('Y'));
 
             // 1. Ambil Data Karyawan Aktif
             $sql_karyawan = "SELECT k.id, k.nama_lengkap, k.nip, gg.gaji_pokok, j.tunjangan as tunjangan_jabatan 

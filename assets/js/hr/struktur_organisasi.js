@@ -1,5 +1,5 @@
-let salaryTrendChartInstance = null;
-let currentZoom = 1;
+var salaryTrendChartInstance = null;
+var currentZoom = 1;
 
 // Load divisi options for filter
 async function loadDivisiOptions() {
@@ -21,6 +21,11 @@ async function loadDivisiOptions() {
 }
 
 function initStrukturOrganisasiPage() {
+    currentZoom = 1;
+    if (salaryTrendChartInstance) {
+        try { salaryTrendChartInstance.destroy(); } catch (e) {}
+        salaryTrendChartInstance = null;
+    }
     // Pastikan Google Charts dimuat sebelum digunakan
     if (typeof loadGoogleCharts === 'function') {
         loadGoogleCharts().then(() => {
